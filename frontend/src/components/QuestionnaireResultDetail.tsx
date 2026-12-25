@@ -1,3 +1,4 @@
+import { exportCode } from '../lib/versions';
 import { useState } from 'react';
 import type { QuestionnaireDto, ResponseDto, ScoreResultDto } from '@anlet/shared';
 import Box from '@mui/material/Box';
@@ -166,7 +167,7 @@ export function QuestionnaireResultDetail({
     setIsGeneratingPdf(true);
     try {
       exportSectionsToPdf(
-        `${questionnaire.code}-results`,
+        `${exportCode(questionnaire)}-results`,
         `${questionnaire.name} — Results`,
         await buildPdfSections(questionnaire, response, result),
       );

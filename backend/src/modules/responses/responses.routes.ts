@@ -5,6 +5,7 @@ import {
   createResponseHandler,
   deleteAnswerHandler,
   getCoreDomainSummaryHandler,
+  getPreviousAnswersHandler,
   getResponseHandler,
   getResultHandler,
   resetResponseHandler,
@@ -20,6 +21,7 @@ responsesRouter.use(authenticate);
 responsesRouter.post('/', asyncHandler(createResponseHandler));
 // Registered before /:id — otherwise the :id wildcard would swallow this literal path.
 responsesRouter.get('/core-domain-summary', asyncHandler(getCoreDomainSummaryHandler));
+responsesRouter.get('/previous-answers', asyncHandler(getPreviousAnswersHandler));
 responsesRouter.get('/:id', asyncHandler(getResponseHandler));
 responsesRouter.delete('/:id', asyncHandler(resetResponseHandler));
 responsesRouter.put('/:id/answers', asyncHandler(upsertAnswerHandler));

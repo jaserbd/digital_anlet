@@ -55,7 +55,7 @@ export async function setProjectQuestionnairesHandler(req: Request, res: Respons
     res.json(await setProjectQuestionnaireSelection(projectId, parsed.data.questionnaireCodes));
   } catch (err) {
     if (err instanceof InvalidQuestionnaireSelectionError) {
-      res.status(400).json({ error: 'Select at least one questionnaire; Core Fault Management and Core Stability go together' });
+      res.status(400).json({ error: 'Select at least one questionnaire; Core Fault Management and Core Stability go together, and an assessment can only be used in one version' });
       return;
     }
     throw err;

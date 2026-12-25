@@ -68,7 +68,7 @@ export async function getProjectQuestionnaireSelection(projectId: string): Promi
   if (!project) throw new ProjectNotFoundError();
   return {
     projectName: project.name,
-    entries: await listHvsEntries(null),
+    entries: await listHvsEntries(null, { allAssessments: true, allVersions: true }),
     questionnaireCodes: project.questionnaires.map((q) => q.questionnaire.code).sort(),
   };
 }

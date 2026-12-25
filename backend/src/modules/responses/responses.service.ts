@@ -2,6 +2,7 @@ import type {
   AnswerOption,
   CoreDomainSummaryDto,
   KeiAnswerDto,
+  PreviousAnswersDto,
   QuestionCommentDto,
   ResponseDto,
   ScoreResultDto,
@@ -21,6 +22,7 @@ import {
   getAcceptingResponses,
   getAllowedQuestionnaireIds,
 } from '../questionnaire/questionnaire.service';
+import { findSupersedingVersion, versionLabel } from '../questionnaire/versions';
 import { CORE_FAULT_MANAGEMENT_CODE, CORE_STABILITY_CODE } from '../questionnaire/hvsGroups';
 
 export class ResponseNotFoundError extends Error {}
@@ -195,6 +197,9 @@ export async function getOrCreateResponse(
   });
   const allowed = await getAllowedQuestionnaireIds(membership.projectId);
   if (allowed && !allowed.has(questionnaire.id)) {
+    throw new QuestionnaireNotInProjectError();
+  }
+  if (await findSupersedingVersion(questionnaire.id, membership.projectId)) {
     throw new QuestionnaireNotInProjectError();
   }
 
@@ -589,4 +594,59 @@ export async function getCoreDomainSummary(membershipId: string | null): Promise
     stabilityQuestionnaireCode: CORE_STABILITY_CODE,
     combinedScore,
   };
+}
+
+/**
+ * What the caller answered in the previous version of this questionnaire, matched question by
+ * question (Question.previousSortOrder) and sub-scenario by code — a reminder while answering the
+ * new version, which always starts empty (QUESTIONNAIRE_VERSIONS_PLAN.md). Null without one.
+ */
+export async function getPreviousAnswers(
+  membershipId: string | null,
+  questionnaireCode: string,
+): Promise<PreviousAnswersDto | null> {
+  if (!membershipId) return null;
+  const questionnaire = await prisma.questionnaire.findUnique({
+    where: { code: questionnaireCode },
+    include: { questions: { orderBy: { sortOrder: 'asc' } }, subScenarios: true },
+  });
+  if (!questionnaire) throw new QuestionnaireNotFoundError();
+
+  const previous = await prisma.questionnaireResponse.findFirst({
+    where: { membershipId, questionnaire: { family: questionnaire.family, version: questionnaire.version - 1 } },
+    include: {
+      questionnaire: true,
+      answers: { include: { question: true, subScenario: true } },
+      comments: { include: { question: true } },
+    },
+  });
+  if (!previous) return null;
+
+  const questions = questionnaire.questions.flatMap((q) => {
+    const answers = previous.answers.filter((a) => a.question.sortOrder === q.previousSortOrder);
+    const comment = previous.comments.find((c) => c.question.sortOrder === q.previousSortOrder);
+    const previousText = answers[0]?.question.questionText ?? comment?.question.questionText;
+    if (!previousText) return [];
+    return [
+      {
+        questionId: q.id,
+        previousQuestionText: previousText,
+        answers: [...questionnaire.subScenarios]
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .flatMap((s) => {
+            const answer = answers.find((a) => a.subScenario.code === s.code);
+            if (!answer) return [];
+            const optionText = {
+              A: answer.question.optionAText,
+              B: answer.question.optionBText,
+              C: answer.question.optionCText,
+              D: answer.question.optionDText,
+            }[answer.selectedOption];
+            return [{ subScenarioId: s.id, selectedOption: answer.selectedOption, optionText: optionText ?? '' }];
+          }),
+        comment: comment?.commentText.trim() || null,
+      },
+    ];
+  });
+  return questions.length > 0 ? { versionLabel: versionLabel(previous.questionnaire), questions } : null;
 }

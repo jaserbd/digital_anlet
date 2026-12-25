@@ -223,6 +223,14 @@ Supersedes the "same person in several organizations" parts of "Multi-organizati
 - Runtime identity: Cloud Run runs as `anlet-run` (Cloud SQL client + per-secret access); a new secret needs its own binding (`gcp_deployment.md`).
 - Dashboards: each table block of `QuestionnaireExecutiveDetail` is a `CollapsibleBlock heading` (the spider diagram deliberately always stays visible); combined-report Excel sheets are prefixed per questionnaire (`uniqueSheetName` guards duplicates).
 
+### Questionnaire versions (`QUESTIONNAIRE_VERSIONS_PLAN.md`)
+
+- A TM Forum update that changes questions, options, weights or criteria is a **separate `Questionnaire` row** (own code) in the same `family`, never seeded over the old one (the seed upserts by `sortOrder` and removes nothing). `version` orders a family, `sourceVersion` is TM Forum's number; `Question.previousSortOrder` links to the previous version's question. First case: RAN FM `RAN_FM_GB1059A` (v2.0.0) → `RAN_FM_GB1523A_V3` (v3.0.1, `RAN_FM_v3.0.1.xlsx`, `parseRanFmV3Xlsx.ts`).
+- `modules/questionnaire/versions.ts`: a project has at most one version per family (`InvalidQuestionnaireSelectionError` otherwise). `findSupersedingVersion` makes any other version read-only in that project — `getAcceptingResponses` returns false whatever the open/close setting — and never locks anything outside projects or for an assessment deselected as a whole. New projects and import rows by plain name take the newest version.
+- `GET /questionnaires` / `/hvs-entries` list the current version plus others that hold results the caller may see (`isCurrent`, `isLatest`, `myResponse`; `submittedCount`/`averageScore` never for Normal Users, nor across organizations for Project Admins). Admins pass `?organizationId=&projectId=` for one organization's view. Names carry the version only when a family has several (`versionedName`).
+- Frontend: `lib/versions.ts`, `useHvsSelection` + `HvsSelector` + `VersionNotice` (three dashboards), `AssessmentCard` (picker), `PreviousAnswer` (in `QuestionCard`, from `GET /responses/previous-answers`), `QuestionnaireSelection` ("Move to vX"). Exports carry the version in file names, headings and a "Version" sheet.
+- `TMF_UPDATES_PLAN.md`: how to check TM Forum for updates, and what was found on 2026-12-25.
+
 ### Org hierarchy and profile completion (from `FIRST_REVIEW.md`)
 
 Real-world usage feedback after the MVP demo described large CSP groups with multiple NatCos/OpCos per Organization, and users self-identifying their Country/Company/Working Domain/Designation before answering. Decisions locked in for this:

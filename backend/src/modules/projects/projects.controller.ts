@@ -42,7 +42,7 @@ function handleProjectErrors(err: unknown, res: Response): boolean {
   }
   if (err instanceof InvalidQuestionnaireSelectionError) {
     res.status(400).json({
-      error: 'Select at least one questionnaire; Core Fault Management and Core Stability go together',
+      error: 'Select at least one questionnaire; Core Fault Management and Core Stability go together, and an assessment can only be used in one version',
     });
     return true;
   }

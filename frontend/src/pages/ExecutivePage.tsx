@@ -1,14 +1,16 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import { useAuth } from '../context/AuthContext';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { insightsApi } from '../api/insightsApi';
+import { HvsSelector } from '../components/HvsSelector';
+import { VersionNotice } from '../components/VersionNotice';
+import { exportCode, exportKey } from '../lib/versions';
+import { useHvsSelection } from '../lib/useHvsSelection';
 import { opCoApi } from '../api/opCoApi';
 import { PageShell } from '../components/PageShell';
 import { SectionCard } from '../components/SectionCard';
@@ -41,8 +43,8 @@ export function ExecutivePage() {
   // into one selectable HVS entry — see AdminPage.tsx's BenchmarkingSection for the same
   // pattern.
   const hvsEntriesQuery = useQuery({ queryKey: ['hvs-entries'], queryFn: questionnaireApi.listHvsEntries });
-  const [hvsKey, setHvsKey] = useState('');
-  const effectiveEntry = hvsEntriesQuery.data?.find((e) => e.key === hvsKey) ?? hvsEntriesQuery.data?.[0];
+  const selection = useHvsSelection(hvsEntriesQuery.data);
+  const effectiveEntry = selection.entry;
   const isGroup = effectiveEntry?.kind === 'group';
 
   const opCoBenchmarkQuery = useQuery({
@@ -117,7 +119,7 @@ export function ExecutivePage() {
     if (!effectiveEntry || !reportReady) return;
     const { benchmark, details: reportDetails } = reportInputs();
     const sheets = buildOrganizationReportSheets(benchmark, reportDetails);
-    exportRowsToXlsx(`executive-${effectiveEntry.key}-all`, sheets);
+    exportRowsToXlsx(`executive-${exportKey(effectiveEntry, selection.versions)}-all`, sheets);
   }
 
   async function handleDownloadPdf() {
@@ -127,7 +129,7 @@ export function ExecutivePage() {
     try {
       const { benchmark, details: reportDetails } = reportInputs();
       const sections = await buildOrganizationReportPdfSections(benchmark, reportDetails);
-      exportSectionsToPdf(`executive-${effectiveEntry.key}-report`, `${effectiveEntry.name} — Organization report`, sections);
+      exportSectionsToPdf(`executive-${exportKey(effectiveEntry, selection.versions)}-report`, `${effectiveEntry.name} — Organization report`, sections);
     } finally {
       isGeneratingPdfRef.current = false;
       setIsGeneratingPdf(false);
@@ -141,19 +143,9 @@ export function ExecutivePage() {
   return (
     <PageShell title="Organization Overview" maxWidth={1400}>
       <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <TextField
-          select
-          label="Assessment"
-          value={effectiveEntry?.key ?? ''}
-          onChange={(e) => setHvsKey(e.target.value)}
-          sx={{ minWidth: 320 }}
-        >
-          {hvsEntriesQuery.data?.map((entry) => (
-            <MenuItem key={entry.key} value={entry.key}>
-              {entry.name}
-            </MenuItem>
-          ))}
-        </TextField>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+          <HvsSelector selection={selection} />
+        </Stack>
         <Stack direction="row" spacing={1.5}>
           <Button variant="outlined" onClick={handleDownloadAll} disabled={!reportReady}>
             Download all (Excel)
@@ -163,6 +155,8 @@ export function ExecutivePage() {
           </Button>
         </Stack>
       </Stack>
+
+      <VersionNotice selection={selection} />
 
       {isGroup && effectiveEntry ? (
         <>
@@ -203,7 +197,7 @@ export function ExecutivePage() {
                 rows={opCoBenchmarkQuery.data.rows}
                 subScenarios={questionnaireQuery.data.subScenarios}
                 showKeiColumn={questionnaireQuery.data.effectivenessIndicators.length > 0}
-                exportFileNamePrefix={`executive-${questionnaireQuery.data.code}`}
+                exportFileNamePrefix={`executive-${exportCode(questionnaireQuery.data)}`}
               />
             )}
           </SectionCard>

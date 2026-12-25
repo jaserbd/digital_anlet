@@ -244,7 +244,10 @@ describe('Project Admin questionnaire selection over HTTP (real DB)', () => {
     expect(status).toBe(200);
     const codes = json.entries.flatMap((e: { questionnaireCodes: string[] }) => e.questionnaireCodes);
     expect(codes).toContain(RAN_QO_REVIEW);
-    expect(json.questionnaireCodes).toContain(RAN);
+    expect(json.questionnaireCodes).toContain('RAN_FM_GB1523A_V3'); // the newest version
+    expect(codes).toContain(RAN); // the earlier one stays selectable
+    // Other clients' results are none of a Project Admin's business.
+    expect(json.entries.every((e: { submittedCount: number | null }) => e.submittedCount === null)).toBe(true);
     expect(json.questionnaireCodes).not.toContain(RAN_QO_REVIEW); // a new project starts without (R)
   });
 

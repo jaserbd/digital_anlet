@@ -16,6 +16,8 @@ export interface ParsedQuestion {
   // Guideline sheet is a numbered intro/change-history only, so Core questions leave this
   // null (SECOND_REVIEW.md item 4 — don't fabricate guidance that isn't in the source).
   answeringGuideline: string | null;
+  // sortOrder of the equivalent question in the previous version (QUESTIONNAIRE_VERSIONS_PLAN.md).
+  previousSortOrder?: number | null;
 }
 
 export interface ParsedSubScenario {
@@ -48,6 +50,12 @@ export interface ParsedQuestionnaire {
   hasE2ECheck: boolean;
   // Still "In Review" in TM Forum's questionnaire library — tagged "(R)" (seed.ts). Omitted = false.
   inReview?: boolean;
+  // Versions of one assessment (QUESTIONNAIRE_VERSIONS_PLAN.md). Omitted: the only version of its
+  // own family (named after `code`).
+  family?: string;
+  version?: number;
+  // TM Forum's version number of the source file ("3.0.1"), when it states one.
+  sourceVersion?: string;
   // Questionnaire-level context from the xlsx's Guideline sheet (Introduction + Sub-scenarios
   // for RAN; the numbered Introduction for Core FM/Stability, which share one Guideline
   // sheet — see CLAUDE.md). Null only if a future questionnaire's source has no Guideline

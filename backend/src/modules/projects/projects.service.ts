@@ -10,6 +10,7 @@ import { generatePassword } from '../../lib/generatePassword';
 import { normalizeEmail } from '../../lib/email';
 import { createOrganization } from '../organizations/organizations.service';
 import { HVS_GROUPS } from '../questionnaire/hvsGroups';
+import { newestPerFamily, versionedName } from '../questionnaire/versions';
 import { createUser } from '../users/users.service';
 import { type ImportOrganization, importMembers, labelKey } from './memberImport';
 
@@ -88,19 +89,21 @@ function toProjectDto(project: ProjectRow): ProjectDto {
 /**
  * Resolves a questionnaire selection to ids (PROJECT_QUESTIONNAIRES_PLAN.md): at least one
  * active questionnaire, and an HVS group (Core FM + Stability) all-or-nothing, since its
- * combined score and views need both halves.
+ * combined score and views need both halves. At most one version of an assessment
+ * (QUESTIONNAIRE_VERSIONS_PLAN.md): the project's current one; the others become read-only.
  */
 async function resolveQuestionnaireSelection(codes: string[]): Promise<string[]> {
   const unique = [...new Set(codes)];
   const questionnaires = await prisma.questionnaire.findMany({
     where: { code: { in: unique }, isActive: true },
-    select: { id: true },
+    select: { id: true, family: true },
   });
+  const twoVersions = new Set(questionnaires.map((q) => q.family)).size !== questionnaires.length;
   const splitsGroup = HVS_GROUPS.some((g) => {
     const selected = g.questionnaireCodes.filter((c) => unique.includes(c)).length;
     return selected > 0 && selected < g.questionnaireCodes.length;
   });
-  if (unique.length === 0 || questionnaires.length !== unique.length || splitsGroup) {
+  if (unique.length === 0 || questionnaires.length !== unique.length || splitsGroup || twoVersions) {
     throw new InvalidQuestionnaireSelectionError();
   }
   return questionnaires.map((q) => q.id);
@@ -113,12 +116,26 @@ function withoutReviewTag(name: string): string {
   return name.replace(/\s*\(R\)$/, '');
 }
 
+/** The questionnaire an import row names: by code, by name with version ("… v3.0.1"), or by plain
+ * name — then the version the project already works with, else the newest. */
+function matchQuestionnaire<
+  T extends { id: string; code: string; name: string; family: string; version: number; sourceVersion: string | null },
+>(raw: string, all: T[], currentIds: Set<string>): T[] {
+  const key = normalize(raw);
+  const names = (name: string) => [name, withoutReviewTag(name)];
+  const exact = all.filter((q) => [q.code, ...names(versionedName(q, 2))].some((v) => normalize(v) === key));
+  if (exact.length > 0) return exact;
+  const byName = all.filter((q) => names(q.name).some((v) => normalize(v) === key));
+  const inProject = byName.filter((q) => currentIds.has(q.id));
+  return inProject.length > 0 ? inProject : newestPerFamily(byName);
+}
+
 async function defaultQuestionnaireIds(): Promise<string[]> {
   const questionnaires = await prisma.questionnaire.findMany({
     where: { isActive: true, inReview: false },
-    select: { id: true },
+    select: { id: true, family: true, version: true },
   });
-  return questionnaires.map((q) => q.id);
+  return newestPerFamily(questionnaires).map((q) => q.id);
 }
 
 async function loadProjectDto(id: string): Promise<ProjectDto> {
@@ -325,7 +342,7 @@ export async function importProject(
   if (input.questionnaires && input.questionnaires.length > 0) {
     const all = await prisma.questionnaire.findMany({
       where: { isActive: true },
-      select: { id: true, code: true, name: true },
+      select: { id: true, code: true, name: true, family: true, version: true, sourceVersion: true },
     });
     const current = new Set(
       (await prisma.projectQuestionnaire.findMany({ where: { projectId: project.id } })).map((q) => q.questionnaireId),
@@ -336,7 +353,7 @@ export async function importProject(
       const group = HVS_GROUPS.find((g) => normalize(g.groupName) === key || normalize(g.groupCode) === key);
       const matches = group
         ? all.filter((q) => group.questionnaireCodes.includes(q.code))
-        : all.filter((q) => [q.name, withoutReviewTag(q.name), q.code].some((v) => normalize(v) === key));
+        : matchQuestionnaire(raw, all, current);
       const base = { sheet: 'Questionnaires' as const, row: index + 1, label: group?.groupName ?? matches[0]?.name ?? raw.trim() };
       // A group's member listed on its own still selects the whole group (both halves are needed).
       const ownGroup = !group && matches[0] ? HVS_GROUPS.find((g) => g.questionnaireCodes.includes(matches[0]!.code)) : undefined;

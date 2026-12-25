@@ -2,13 +2,16 @@ import type {
   AnswerOption,
   EffectivenessIndicatorDto,
   HvsListItemDto,
+  MyResponseDto,
   QuestionDto,
   QuestionOptionDto,
   QuestionnaireDto,
   QuestionnaireSummaryDto,
 } from '@anlet/shared';
 import { prisma } from '../../lib/prisma';
+import { round4 } from '../../lib/rounding';
 import { HVS_GROUPS } from './hvsGroups';
+import { findSupersedingVersion, newestPerFamily, versionLabel, versionedName } from './versions';
 
 export class QuestionnaireNotFoundError extends Error {}
 export class OrganizationNotFoundError extends Error {}
@@ -56,21 +59,119 @@ export async function getAllowedQuestionnaireIds(projectId: string | null): Prom
   return new Set(rows.map((q) => q.questionnaireId));
 }
 
-// `projectId`: limit the listing to that project's questionnaires (the caller's active
-// membership's project); null for the admin context and project-less memberships.
-export async function listQuestionnaires(projectId: string | null = null): Promise<QuestionnaireSummaryDto[]> {
+/** Whose view a listing is. */
+export interface ListingViewer {
+  // The caller's active membership: marks their own responses.
+  membershipId?: string | null;
+  // The organization whose results the caller may see — null for Normal Users.
+  organizationId?: string | null;
+  // Every assessment, not just the project's (Application Admins, questionnaire selection).
+  allAssessments?: boolean;
+  // Every version too, whether or not it holds results (Application Admins across projects).
+  allVersions?: boolean;
+  // Submitted counts and averages over every organization — Application Admins only.
+  allResults?: boolean;
+}
+
+interface OrgResults {
+  submittedCount: number;
+  averageScore: number | null;
+}
+
+async function loadListing(projectId: string | null, viewer: ListingViewer) {
   const allowed = await getAllowedQuestionnaireIds(projectId);
-  const questionnaires = await prisma.questionnaire.findMany({
-    where: { isActive: true, ...(allowed ? { id: { in: [...allowed] } } : {}) },
-    orderBy: [{ networkType: 'asc' }, { hvsCategory: 'asc' }],
+  const all = await prisma.questionnaire.findMany({
+    where: { isActive: true },
+    orderBy: [{ networkType: 'asc' }, { hvsCategory: 'asc' }, { family: 'asc' }, { version: 'desc' }],
   });
-  return questionnaires.map((q) => ({
+  const familySize = new Map<string, number>();
+  for (const q of all) familySize.set(q.family, (familySize.get(q.family) ?? 0) + 1);
+
+  const latestIds = new Set(newestPerFamily(all).map((q) => q.id));
+  // Current = the project's version; the newest for assessments the project doesn't include.
+  const selected = allowed ? newestPerFamily(all.filter((q) => allowed.has(q.id))) : [];
+  const selectedFamilies = new Set(selected.map((q) => q.family));
+  const currentIds = new Set([
+    ...selected.map((q) => q.id),
+    ...all.filter((q) => latestIds.has(q.id) && !selectedFamilies.has(q.family)).map((q) => q.id),
+  ]);
+
+  const mine = viewer.membershipId
+    ? await prisma.questionnaireResponse.findMany({
+        where: { membershipId: viewer.membershipId },
+        select: { id: true, questionnaireId: true, status: true, submittedAt: true, result: { select: { finalScore: true } } },
+      })
+    : [];
+  const myResponses = new Map<string, MyResponseDto>(
+    mine.map((r) => [
+      r.questionnaireId,
+      {
+        id: r.id,
+        status: r.status,
+        submittedAt: r.submittedAt?.toISOString() ?? null,
+        finalScore: r.status === 'SUBMITTED' && r.result ? Number(r.result.finalScore) : null,
+      },
+    ]),
+  );
+
+  // Results per version — only needed where there is more than one.
+  const versionedIds = all.filter((q) => familySize.get(q.family)! > 1).map((q) => q.id);
+  const orgResults = new Map<string, OrgResults>();
+  if (versionedIds.length > 0 && (viewer.organizationId || viewer.allResults)) {
+    const submitted = await prisma.questionnaireResponse.findMany({
+      where: {
+        status: 'SUBMITTED',
+        questionnaireId: { in: versionedIds },
+        membership: {
+          role: { in: ['NORMAL_USER', 'EXECUTIVE'] }, // Project Admins' test answers never count
+          ...(viewer.organizationId ? { organizationId: viewer.organizationId, projectId } : {}),
+        },
+      },
+      select: { questionnaireId: true, result: { select: { finalScore: true } } },
+    });
+    for (const id of versionedIds) {
+      const own = submitted.filter((r) => r.questionnaireId === id);
+      const scores = own.flatMap((r) => (r.result ? [Number(r.result.finalScore)] : []));
+      orgResults.set(id, {
+        submittedCount: own.length,
+        averageScore: scores.length > 0 ? round4(scores.reduce((sum, v) => sum + v, 0) / scores.length) : null,
+      });
+    }
+  }
+
+  const listed = all.filter((q) => {
+    if (currentIds.has(q.id)) return viewer.allAssessments || !allowed || allowed.has(q.id);
+    if (viewer.allVersions) return true;
+    // An earlier version stays listed while it holds results the caller may see — but only beside
+    // a version the project works with (a deselected assessment disappears as a whole).
+    const familyListed = viewer.allAssessments || !allowed || selectedFamilies.has(q.family);
+    return familyListed && (myResponses.has(q.id) || (orgResults.get(q.id)?.submittedCount ?? 0) > 0);
+  });
+
+  const summaries: QuestionnaireSummaryDto[] = listed.map((q) => ({
     code: q.code,
-    name: q.name,
+    name: versionedName(q, familySize.get(q.family)!),
     networkType: q.networkType,
     hvsCategory: q.hvsCategory,
     inReview: q.inReview,
+    family: q.family,
+    version: q.version,
+    versionLabel: versionLabel(q),
+    isCurrent: currentIds.has(q.id),
+    isLatest: latestIds.has(q.id),
+    myResponse: myResponses.get(q.id) ?? null,
   }));
+  return { summaries, orgResultsByCode: new Map(listed.map((q) => [q.code, orgResults.get(q.id) ?? null])) };
+}
+
+// `projectId`: the project whose questionnaires are listed (the caller's active membership's
+// project); null for the admin context and project-less memberships. Earlier versions with results
+// the viewer may see are listed too, marked `isCurrent: false`.
+export async function listQuestionnaires(
+  projectId: string | null = null,
+  viewer: ListingViewer = {},
+): Promise<QuestionnaireSummaryDto[]> {
+  return (await loadListing(projectId, viewer)).summaries;
 }
 
 /**
@@ -80,23 +181,53 @@ export async function listQuestionnaires(projectId: string | null = null): Promi
  * there. This is for results-viewing/benchmarking contexts, where the two should present as
  * one "Core Network Fault Management & Stability Assessment" HVS entry.
  */
-export async function listHvsEntries(projectId: string | null = null): Promise<HvsListItemDto[]> {
-  const questionnaires = await listQuestionnaires(projectId);
-  const available = new Set(questionnaires.map((q) => q.code));
+export async function listHvsEntries(
+  projectId: string | null = null,
+  viewer: ListingViewer = {},
+): Promise<HvsListItemDto[]> {
+  const { summaries: questionnaires, orgResultsByCode } = await loadListing(projectId, viewer);
+  const byCode = new Map(questionnaires.map((q) => [q.code, q]));
   const grouped = new Set(HVS_GROUPS.flatMap((g) => g.questionnaireCodes));
+  const submittedByMe = (code: string) => byCode.get(code)?.myResponse?.status === 'SUBMITTED';
   // A group is selected for a project as a whole (both halves), so it's listed only when all of
-  // its questionnaires are available.
-  const groups = HVS_GROUPS.filter((g) => g.questionnaireCodes.every((code) => available.has(code)));
-  const items: HvsListItemDto[] = groups.map((g) => ({
-    kind: 'group' as const,
-    key: g.groupCode,
-    name: g.groupName,
-    networkType: g.networkType,
-    questionnaireCodes: g.questionnaireCodes,
-  }));
+  // its questionnaires are available. Its version is its first member's.
+  const groups = HVS_GROUPS.filter((g) => g.questionnaireCodes.every((code) => byCode.has(code)));
+  const items: HvsListItemDto[] = groups.map((g) => {
+    const first = byCode.get(g.questionnaireCodes[0]!)!;
+    return {
+      kind: 'group' as const,
+      key: g.groupCode,
+      name: g.groupName,
+      networkType: g.networkType,
+      questionnaireCodes: g.questionnaireCodes,
+      family: g.groupCode,
+      version: first.version,
+      versionLabel: first.versionLabel,
+      isCurrent: first.isCurrent,
+      isLatest: first.isLatest,
+      submittedCount: null,
+      averageScore: null,
+      hasMyResult: g.questionnaireCodes.some(submittedByMe),
+    };
+  });
   for (const q of questionnaires) {
     if (grouped.has(q.code)) continue;
-    items.push({ kind: 'single', key: q.code, name: q.name, networkType: q.networkType, questionnaireCodes: [q.code] });
+    const results = orgResultsByCode.get(q.code) ?? null;
+    items.push({
+      kind: 'single',
+      key: q.code,
+      name: q.name,
+      networkType: q.networkType,
+      questionnaireCodes: [q.code],
+      family: q.family,
+      version: q.version,
+      versionLabel: q.versionLabel,
+      isCurrent: q.isCurrent,
+      isLatest: q.isLatest,
+      submittedCount: results?.submittedCount ?? null,
+      averageScore: results?.averageScore ?? null,
+      hasMyResult: submittedByMe(q.code),
+    });
   }
   return items;
 }
@@ -104,13 +235,15 @@ export async function listHvsEntries(projectId: string | null = null): Promise<H
 /**
  * Accepting-responses flag (THIRD_REVIEW.md item 7) — per project + organization for memberships
  * in a project (QuestionnaireProjectSetting, PROJECTS_V2_PLAN.md), per organization otherwise
- * (QuestionnaireOrgSetting). Defaults to true when no row exists.
+ * (QuestionnaireOrgSetting). Defaults to true when no row exists. Always false for a version the
+ * project has moved on from (QUESTIONNAIRE_VERSIONS_PLAN.md): its answers are read-only.
  */
 export async function getAcceptingResponses(
   questionnaireId: string,
   organizationId: string,
   projectId: string | null = null,
 ): Promise<boolean> {
+  if (await findSupersedingVersion(questionnaireId, projectId)) return false;
   const setting = projectId
     ? await prisma.questionnaireProjectSetting.findUnique({
         where: { projectId_organizationId_questionnaireId: { projectId, organizationId, questionnaireId } },
@@ -172,7 +305,11 @@ export async function getQuestionnaireByCode(
     throw new QuestionnaireNotFoundError();
   }
 
-  const acceptingResponses = await getAcceptingResponses(questionnaire.id, organizationId, projectId);
+  const [acceptingResponses, superseding, familySize] = await Promise.all([
+    getAcceptingResponses(questionnaire.id, organizationId, projectId),
+    findSupersedingVersion(questionnaire.id, projectId),
+    prisma.questionnaire.count({ where: { family: questionnaire.family, isActive: true } }),
+  ]);
 
   const questions: QuestionDto[] = questionnaire.questions.map((q) => {
     const options = toOptionDtos(q);
@@ -192,7 +329,7 @@ export async function getQuestionnaireByCode(
   return {
     id: questionnaire.id,
     code: questionnaire.code,
-    name: questionnaire.name,
+    name: versionedName(questionnaire, familySize),
     networkType: questionnaire.networkType,
     hvsCategory: questionnaire.hvsCategory,
     hasE2ECheck: questionnaire.hasE2ECheck,
@@ -220,5 +357,12 @@ export async function getQuestionnaireByCode(
       }),
     ),
     keiNote: questionnaire.keiNote,
+    currentVersion: superseding ? {
+          code: superseding.code,
+          versionLabel: versionLabel(superseding),
+          isNewer: superseding.version > questionnaire.version,
+        }
+      : null,
+    versionLabel: familySize > 1 ? versionLabel(questionnaire) : null,
   };
 }

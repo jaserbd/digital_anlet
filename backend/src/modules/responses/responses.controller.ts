@@ -16,6 +16,7 @@ import {
   deleteAnswer,
   getCoreDomainSummary,
   getOrCreateResponse,
+  getPreviousAnswers,
   getResponse,
   getResult,
   resetResponse,
@@ -204,4 +205,18 @@ export async function getResultHandler(req: Request, res: Response) {
 export async function getCoreDomainSummaryHandler(req: Request, res: Response) {
   const summary = await getCoreDomainSummary(req.user!.membershipId);
   res.json(summary);
+}
+
+export async function getPreviousAnswersHandler(req: Request, res: Response) {
+  const code = req.query.questionnaireCode;
+  if (typeof code !== 'string') {
+    res.status(400).json({ error: 'questionnaireCode query param is required' });
+    return;
+  }
+  try {
+    res.json(await getPreviousAnswers(req.user!.membershipId, code));
+  } catch (err) {
+    if (handleKnownErrors(err, res)) return;
+    throw err;
+  }
 }

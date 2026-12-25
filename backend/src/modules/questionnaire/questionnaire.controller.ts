@@ -8,22 +8,36 @@ import {
   OrganizationNotFoundError,
   QuestionnaireNotFoundError,
   setAcceptingResponses,
+  type ListingViewer,
 } from './questionnaire.service';
+import { findSupersedingVersion, versionLabel } from './versions';
 import { prisma } from '../../lib/prisma';
 import { optionalProjectId, requireManageOrganization } from '../../lib/projectAccess';
 
-// Project members see only their project's questionnaires (PROJECT_QUESTIONNAIRES_PLAN.md); the
-// Application Admin context (projectId null) and project-less memberships see all.
-function listingScope(req: Request): string | null {
-  return req.user!.projectId;
+// Project members see only their project's questionnaires (PROJECT_QUESTIONNAIRES_PLAN.md) and
+// project-less memberships all of them. Application Admins see everything, every version included —
+// or, with ?organizationId (&projectId), what that organization has in that project.
+function listingArgs(req: Request): [string | null, ListingViewer] {
+  const user = req.user!;
+  if (user.role === 'ADMIN') {
+    const organizationId = typeof req.query.organizationId === 'string' ? req.query.organizationId : null;
+    return organizationId
+      ? [optionalProjectId(req.query.projectId), { organizationId, allAssessments: true }]
+      : [null, { allAssessments: true, allVersions: true, allResults: true }];
+  }
+  return [
+    user.projectId,
+    // Normal Users see only their own results, so no organization-wide counts for them.
+    { membershipId: user.membershipId, organizationId: user.role === 'NORMAL_USER' ? null : user.organizationId },
+  ];
 }
 
 export async function listQuestionnairesHandler(req: Request, res: Response) {
-  res.json(await listQuestionnaires(listingScope(req)));
+  res.json(await listQuestionnaires(...listingArgs(req)));
 }
 
 export async function listHvsEntriesHandler(req: Request, res: Response) {
-  res.json(await listHvsEntries(listingScope(req)));
+  res.json(await listHvsEntries(...listingArgs(req)));
 }
 
 export async function getQuestionnaireHandler(req: Request, res: Response) {
@@ -63,7 +77,15 @@ export async function getAcceptingResponsesHandler(req: Request, res: Response) 
       throw new QuestionnaireNotFoundError();
     }
     const acceptingResponses = await getAcceptingResponses(questionnaire.id, organizationId, projectId);
-    res.json({ questionnaireCode: code, organizationId, projectId, acceptingResponses });
+    // A version the project has moved on from stays closed, whatever the open/close setting.
+    const superseding = await findSupersedingVersion(questionnaire.id, projectId);
+    res.json({
+      questionnaireCode: code,
+      organizationId,
+      projectId,
+      acceptingResponses,
+      replacedBy: superseding ? versionLabel(superseding) : null,
+    });
   } catch (err) {
     if (err instanceof QuestionnaireNotFoundError) {
       res.status(404).json({ error: 'Questionnaire not found' });

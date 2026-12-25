@@ -20,6 +20,7 @@ export interface TextCorrection {
   only?: string[];
 }
 
+const RAN_V3 = 'RAN_FM_GB1523A_V3';
 const IP = 'IP_FM_GB1523E';
 const MW = 'TRANSPORT_MW_FM_GB1523D';
 const OTN = 'TRANSPORT_OTN_FM_GB1523D';
@@ -414,6 +415,19 @@ export const TEXT_CORRECTIONS: TextCorrection[] = [
   { find: 'The system support on-site instruction', replace: 'The system supports on-site instruction', kind: 'grammar', only: [GB1505A] },
   { find: 'Each of the trouble ticket needs', replace: 'Each trouble ticket needs', kind: 'grammar', only: [GB1505A] },
   { find: 'with fault detect and recovery time', replace: 'with fault detection and recovery time', kind: 'grammar', only: [GB1505A] },
+  // --- RAN Fault Management v3.0.1 (QUESTIONNAIRE_VERSIONS_PLAN.md)
+  { find: 'natrual language', replace: 'natural language', kind: 'spelling', only: [RAN_V3] },
+  { find: 'the system predict the bit error rate and link interruption of fronthual and predict', replace: 'the system predicts the bit error rate and link interruption of fronthaul and predicts', kind: 'grammar', only: [RAN_V3] },
+  { find: 'Backhaul link faul,', replace: 'Backhaul link fault,', kind: 'spelling', only: [RAN_V3] },
+  { find: 'service capbility', replace: 'service capability', kind: 'spelling', only: [RAN_V3] },
+  { find: 'The deteild sub-scenario', replace: 'The detailed sub-scenario', kind: 'spelling', only: [RAN_V3] },
+  { find: 'fault predtiction', replace: 'fault prediction', kind: 'spelling', only: [RAN_V3] },
+  { find: 'ticket diagnoise time', replace: 'ticket diagnosis time', kind: 'spelling', only: [RAN_V3] },
+  { find: 'ticket root cause atomically identified', replace: 'ticket root cause automatically identified', kind: 'spelling', only: [RAN_V3] },
+  { find: 'ticket root clause manually', replace: 'ticket root cause manually', kind: 'spelling', only: [RAN_V3] },
+  { find: 'The system evaluate and decide', replace: 'The system evaluates and decides', kind: 'grammar', only: [RAN_V3] },
+  { find: 'intelligent models,but need', replace: 'intelligent models, but need', kind: 'spacing', only: [RAN_V3] },
+  { find: 'Note: 2: The examples', replace: 'Note 2: The examples', kind: 'spacing', only: [RAN_V3] },
 ];
 
 // Generic spacing clean-up, applied before the list above: collapses repeated spaces inside a

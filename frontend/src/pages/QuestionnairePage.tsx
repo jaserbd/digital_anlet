@@ -15,6 +15,7 @@ import { questionnaireApi } from '../api/questionnaireApi';
 import { responsesApi } from '../api/responsesApi';
 import { ApiError } from '../api/client';
 import { QuestionCard } from '../components/QuestionCard';
+import { PreviousAnswer } from '../components/PreviousAnswer';
 import { QuestionStepper } from '../components/QuestionStepper';
 import { EMPTY_COMMENT, type CommentState } from '../components/QuestionCommentEditor';
 import { ReviewStep, type UncoveredGap, type UncoveredKei } from '../components/ReviewStep';
@@ -53,6 +54,13 @@ export function QuestionnairePage() {
     queryKey: ['response', questionnaireCode],
     queryFn: () => responsesApi.getOrCreate(questionnaireCode),
   });
+
+  // Only a reminder beside the questions, so the page neither waits for it nor fails with it.
+  const previousAnswersQuery = useQuery({
+    queryKey: ['previous-answers', questionnaireCode],
+    queryFn: () => responsesApi.getPreviousAnswers(questionnaireCode),
+  });
+  const previousAnswers = previousAnswersQuery.data;
 
   // Hydrate local answer/comment state from the server once, on first load (resume support).
   useEffect(() => {
@@ -231,10 +239,27 @@ export function QuestionnairePage() {
     }
     return (
       <PageShell title={questionnaire.name} maxWidth={800}>
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          This assessment is currently closed for your organization and no longer accepting
-          responses.
-        </Alert>
+        {questionnaire.currentVersion ? (
+          <Alert
+            severity="info"
+            sx={{ mb: 2 }}
+            action={
+              <Button color="inherit" size="small" onClick={() => navigate(`/questionnaire/${questionnaire.currentVersion!.code}`)}>
+                Start {questionnaire.currentVersion.versionLabel}
+              </Button>
+            }
+          >
+            {questionnaire.currentVersion.isNewer && 'TM Forum has updated this questionnaire. '}
+            Your project now uses {questionnaire.currentVersion.versionLabel}. You hadn&apos;t submitted this version, so it
+            has no result.
+            {questionnaire.currentVersion.isNewer && ' The answers you gave are shown beside the new questions.'}
+          </Alert>
+        ) : (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            This assessment is currently closed for your organization and no longer accepting
+            responses.
+          </Alert>
+        )}
         <Button variant="outlined" onClick={() => navigate('/domains')}>
           ← All assessments
         </Button>
@@ -295,6 +320,7 @@ export function QuestionnairePage() {
     const index = questionnaire.questions.findIndex((q) => q.id === questionId);
     const question = questionnaire.questions[index];
     if (!question) return null;
+    const previous = previousAnswers?.questions.find((p) => p.questionId === question.id);
     return (
       <QuestionCard
         key={question.id}
@@ -305,6 +331,15 @@ export function QuestionnairePage() {
         comment={comments.get(question.id) ?? EMPTY_COMMENT}
         onSelect={(subScenarioId, option) => handleSelect(question.id, subScenarioId, option)}
         onCommentChange={(comment) => handleCommentChange(question.id, comment)}
+        previousAnswer={
+          previous && (
+            <PreviousAnswer
+              previous={previous}
+              versionLabel={previousAnswers!.versionLabel}
+              subScenarios={questionnaire.subScenarios}
+            />
+          )
+        }
       />
     );
   }
@@ -369,6 +404,12 @@ export function QuestionnairePage() {
           }}
         />
       </Stack>
+      {previousAnswers && !isEditingSubmitted && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          TM Forum has updated this questionnaire. It starts empty because questions and scoring changed; your earlier
+          answers ({previousAnswers.versionLabel}) are shown inside each question.
+        </Alert>
+      )}
       {isEditingSubmitted && (
         <Alert severity="info" sx={{ mb: 2 }}>
           You already submitted this response. You can keep editing and re-submit until an

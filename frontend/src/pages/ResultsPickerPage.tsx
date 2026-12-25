@@ -28,8 +28,10 @@ export function ResultsPickerPage() {
     return <p>Something went wrong loading the available assessments.</p>;
   }
 
-  const domains = [...new Set(hvsEntriesQuery.data.map((e) => e.networkType))];
-  const entriesInDomain = hvsEntriesQuery.data.filter((e) => e.networkType === selectedDomain);
+  // The current version of each assessment, plus earlier ones the user has a result in.
+  const entries = hvsEntriesQuery.data.filter((e) => e.isCurrent || e.hasMyResult);
+  const domains = [...new Set(entries.map((e) => e.networkType))];
+  const entriesInDomain = entries.filter((e) => e.networkType === selectedDomain);
 
   function goToEntry(entry: { kind: 'single' | 'group'; key: string }) {
     navigate(entry.kind === 'group' ? `/results/hvs/${entry.key}` : `/results/questionnaire/${entry.key}`);
@@ -58,7 +60,13 @@ export function ResultsPickerPage() {
           </Typography>
           <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
             {entriesInDomain.map((entry) => (
-              <ChoiceCard key={entry.key} label={entry.name} icon={domainIcon(entry.networkType)} onClick={() => goToEntry(entry)} />
+              <ChoiceCard
+                key={entry.key}
+                label={entry.name}
+                icon={domainIcon(entry.networkType)}
+                description={entry.isCurrent ? undefined : 'Previous version — your submitted result'}
+                onClick={() => goToEntry(entry)}
+              />
             ))}
             {entriesInDomain.length === 0 && <Typography>No assessments available in this domain yet.</Typography>}
           </Stack>

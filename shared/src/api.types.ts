@@ -133,17 +133,51 @@ export interface QuestionnaireDto {
   effectivenessIndicators: EffectivenessIndicatorDto[];
   // The source's note under its KEI block (e.g. values are for pilot use); null without KEIs.
   keiNote: string | null;
+  // Set when this is an earlier version (QUESTIONNAIRE_VERSIONS_PLAN.md) and the caller's project
+  // works with another one: read-only (acceptingResponses is then false), results stay visible.
+  currentVersion: QuestionnaireVersionRefDto | null;
+  // "v3.0.1" when the assessment has more than one version (then also part of `name`), else null.
+  versionLabel: string | null;
+}
+
+export interface QuestionnaireVersionRefDto {
+  code: string;
+  versionLabel: string; // "v3.0.1"
+  // False after an Admin went back to an earlier version.
+  isNewer: boolean;
+}
+
+// Versions of one assessment share a `family`. `name` already carries the version ("RAN Fault
+// Management v3.0.1") when the family has more than one.
+export interface QuestionnaireVersionInfoDto {
+  family: string;
+  version: number; // order within the family: 1, 2, …
+  versionLabel: string;
+  // The version the listing's project works with (outside projects: the newest). Others are listed
+  // only while they hold results the caller may see.
+  isCurrent: boolean;
+  // The newest version there is — offered to projects still on an older one.
+  isLatest: boolean;
+}
+
+// The caller's own response, as shown on the assessment picker.
+export interface MyResponseDto {
+  id: string;
+  status: ResponseStatus;
+  submittedAt: string | null;
+  finalScore: number | null;
 }
 
 // Lightweight listing for the Domain -> questionnaire picker — no questions/sub-scenarios.
 // No acceptingResponses here (THIRD_REVIEW.md item 7 made it per-organization, not global —
 // see QuestionnaireDto.acceptingResponses / SetAcceptingResponsesRequestDto below).
-export interface QuestionnaireSummaryDto {
+export interface QuestionnaireSummaryDto extends QuestionnaireVersionInfoDto {
   code: string;
   name: string;
   networkType: string;
   hvsCategory: string;
   inReview: boolean;
+  myResponse: MyResponseDto | null;
 }
 
 export interface SetAcceptingResponsesRequestDto {
@@ -659,12 +693,30 @@ export interface CoreDomainSummaryDto {
 // selectable item instead of listing them separately. `kind: 'single'` behaves exactly like
 // the existing QuestionnaireSummaryDto-driven pickers; `kind: 'group'` carries the member
 // questionnaireCodes so the caller can fetch/link to each half.
-export interface HvsListItemDto {
+export interface HvsListItemDto extends QuestionnaireVersionInfoDto {
   kind: 'single' | 'group';
   key: string; // questionnaire code for 'single', HVS group code for 'group'
   name: string;
   networkType: string;
   questionnaireCodes: string[];
+  // Submitted (counted) responses and their average score in the listing's scope — only for
+  // assessments with several versions, and never for Normal Users (null).
+  submittedCount: number | null;
+  averageScore: number | null;
+  // The caller has submitted at least one of its questionnaires.
+  hasMyResult: boolean;
+}
+
+// The caller's answers to the previous version, matched to the new version's questions
+// (QUESTIONNAIRE_VERSIONS_PLAN.md) — a reminder shown beside each question, never copied over.
+export interface PreviousAnswersDto {
+  versionLabel: string;
+  questions: {
+    questionId: string; // the new version's question
+    previousQuestionText: string;
+    answers: { subScenarioId: string; selectedOption: AnswerOption; optionText: string }[];
+    comment: string | null;
+  }[];
 }
 
 // One row per (Organization, OpCo) pair, blending two BenchmarkRowDtos (one per HVS-group

@@ -27,6 +27,13 @@ export function SingleHvsResultsPage() {
     queryFn: () => responsesApi.getOrCreate(questionnaireCode),
   });
 
+  // An earlier version the user did submit (QUESTIONNAIRE_VERSIONS_PLAN.md).
+  const listQuery = useQuery({ queryKey: ['questionnaires'], queryFn: questionnaireApi.list });
+  const own = listQuery.data?.find((q) => q.code === questionnaireCode);
+  const earlier = listQuery.data?.find(
+    (q) => q.family === own?.family && q.code !== questionnaireCode && q.myResponse?.status === 'SUBMITTED',
+  );
+
   useEffect(() => {
     if (responseQuery.data?.status === 'SUBMITTED') {
       navigate(`/results/${responseQuery.data.id}`, { replace: true });
@@ -54,6 +61,14 @@ export function SingleHvsResultsPage() {
       <Link component={RouterLink} to={`/questionnaire/${questionnaireCode}`}>
         Go answer it
       </Link>
+      {earlier?.myResponse && (
+        <Typography sx={{ mt: 2 }}>
+          You did submit the previous version:{' '}
+          <Link component={RouterLink} to={`/results/${earlier.myResponse.id}`}>
+            View your {earlier.versionLabel} result
+          </Link>
+        </Typography>
+      )}
     </PageShell>
   );
 }

@@ -54,6 +54,16 @@ export function ResultsPage() {
 
   return (
     <PageShell title={`${questionnaire.name} — Results`} maxWidth={1400}>
+      {questionnaire.currentVersion && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          This result is from {questionnaire.currentVersion.isNewer ? 'the previous' : 'another'} version of the questionnaire
+          {questionnaire.versionLabel && ` (${questionnaire.versionLabel})`} and can no longer be changed.{' '}
+          <Link component={RouterLink} to={`/questionnaire/${questionnaire.currentVersion.code}`}>
+            Go to the current version ({questionnaire.currentVersion.versionLabel})
+          </Link>
+        </Alert>
+      )}
+
       {questionnaire.acceptingResponses && (
         <Alert severity="info" sx={{ mb: 3 }}>
           <Link component={RouterLink} to={`/questionnaire/${questionnaire.code}`}>

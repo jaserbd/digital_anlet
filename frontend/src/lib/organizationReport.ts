@@ -69,6 +69,18 @@ export function buildOrganizationReportSheets(
   options?: { hideOrganizationColumn?: boolean },
 ): XlsxSheet[] {
   const sheets: XlsxSheet[] = [];
+  // Says which version the numbers belong to (QUESTIONNAIRE_VERSIONS_PLAN.md).
+  const versioned = details.filter((d) => d.questionnaire.versionLabel);
+  if (versioned.length > 0) {
+    sheets.push({
+      name: 'Version',
+      columns: [
+        { header: 'Assessment', key: 'name' },
+        { header: 'Version', key: 'version' },
+      ],
+      rows: versioned.map((d) => ({ name: d.questionnaire.name, version: d.questionnaire.versionLabel })),
+    });
+  }
   if (benchmark?.kind === 'combined') {
     sheets.push(buildCombinedBenchmarkSheet(benchmark.rows, options?.hideOrganizationColumn));
   } else if (benchmark?.kind === 'single') {

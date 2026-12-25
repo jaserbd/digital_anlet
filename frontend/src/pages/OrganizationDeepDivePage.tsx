@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
@@ -15,6 +15,10 @@ import { projectsApi } from '../api/projectsApi';
 import { opCoApi } from '../api/opCoApi';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { insightsApi } from '../api/insightsApi';
+import { HvsSelector } from '../components/HvsSelector';
+import { VersionNotice } from '../components/VersionNotice';
+import { exportCode, exportKey } from '../lib/versions';
+import { useHvsSelection } from '../lib/useHvsSelection';
 import { PageShell } from '../components/PageShell';
 import { SectionCard } from '../components/SectionCard';
 import { BenchmarkTable } from '../components/BenchmarkTable';
@@ -61,9 +65,14 @@ export function OrganizationDeepDivePage() {
   const [projectKey, setProjectKey] = useState<string | null>(null);
   const projectId = projectKey === null ? (orgProjects[0]?.id ?? null) : projectKey === 'none' ? null : projectKey;
 
-  const hvsEntriesQuery = useQuery({ queryKey: ['hvs-entries'], queryFn: questionnaireApi.listHvsEntries });
-  const [hvsKey, setHvsKey] = useState('');
-  const effectiveEntry = hvsEntriesQuery.data?.find((e) => e.key === hvsKey) ?? hvsEntriesQuery.data?.[0];
+  const hvsEntriesQuery = useQuery({
+    queryKey: ['hvs-entries', organizationId, projectId],
+    queryFn: () => questionnaireApi.listHvsEntriesFor(organizationId, projectId),
+    enabled: !projectsQuery.isLoading,
+    placeholderData: keepPreviousData, // the page stays put while switching projects
+  });
+  const selection = useHvsSelection(hvsEntriesQuery.data);
+  const effectiveEntry = selection.entry;
   const isGroup = effectiveEntry?.kind === 'group';
 
   const opCoBenchmarkQuery = useQuery({
@@ -144,7 +153,7 @@ export function OrganizationDeepDivePage() {
     if (!effectiveEntry || !reportReady) return;
     const { benchmark, details: reportDetails } = reportInputs();
     const sheets = buildOrganizationReportSheets(benchmark, reportDetails, { hideOrganizationColumn: true });
-    exportRowsToXlsx(`org-${organizationId}-${effectiveEntry.key}-all`, sheets);
+    exportRowsToXlsx(`org-${organizationId}-${exportKey(effectiveEntry, selection.versions)}-all`, sheets);
   }
 
   async function handleDownloadPdf() {
@@ -155,7 +164,7 @@ export function OrganizationDeepDivePage() {
       const { benchmark, details: reportDetails } = reportInputs();
       const sections = await buildOrganizationReportPdfSections(benchmark, reportDetails, { hideOrganizationColumn: true });
       exportSectionsToPdf(
-        `org-${organizationId}-${effectiveEntry.key}-report`,
+        `org-${organizationId}-${exportKey(effectiveEntry, selection.versions)}-report`,
         `${organization?.name ?? 'Organization'} — ${effectiveEntry.name} report`,
         sections,
       );
@@ -231,19 +240,7 @@ export function OrganizationDeepDivePage() {
               ))}
               <MenuItem value="none">Outside projects</MenuItem>
             </TextField>
-            <TextField
-              select
-              label="Assessment"
-              value={effectiveEntry?.key ?? ''}
-              onChange={(e) => setHvsKey(e.target.value)}
-              sx={{ minWidth: 320 }}
-            >
-              {hvsEntriesQuery.data?.map((entry) => (
-                <MenuItem key={entry.key} value={entry.key}>
-                  {entry.name}
-                </MenuItem>
-              ))}
-            </TextField>
+            <HvsSelector selection={selection} />
           </Stack>
           <Stack direction="row" spacing={1.5}>
             <Button variant="outlined" onClick={handleDownloadAll} disabled={!reportReady}>
@@ -254,6 +251,8 @@ export function OrganizationDeepDivePage() {
             </Button>
           </Stack>
         </Stack>
+
+        <VersionNotice selection={selection} />
 
         {isGroup ? (
           combinedQuery.data ? (
@@ -283,7 +282,7 @@ export function OrganizationDeepDivePage() {
                 showCommentsColumn
                 onCommentsClick={(row) => setCommentsForOpCoId(row.opCoId)}
                 onRowClick={(row) => setSelectedOpCoId(row.opCoId)}
-                exportFileNamePrefix={`org-${organizationId}-${questionnaireQuery.data.code}`}
+                exportFileNamePrefix={`org-${organizationId}-${exportCode(questionnaireQuery.data)}`}
               />
             )}
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

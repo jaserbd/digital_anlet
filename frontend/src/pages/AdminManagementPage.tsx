@@ -406,7 +406,13 @@ export function QuestionnaireSettingsSection() {
           </TextField>
         )}
       </Stack>
-      {placement && statusQuery.data && (
+      {placement && statusQuery.data?.replacedBy && (
+        <Typography sx={{ mb: 2 }}>
+          <strong>{placementLabel(placement)}</strong> has moved to {statusQuery.data.replacedBy}: this version is
+          read-only there, and its results stay visible.
+        </Typography>
+      )}
+      {placement && statusQuery.data && !statusQuery.data.replacedBy && (
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 2 }}>
           <Typography>
             Status for <strong>{placementLabel(placement)}</strong>:{' '}

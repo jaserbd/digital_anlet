@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
@@ -11,6 +9,10 @@ import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import { organizationsApi } from '../api/organizationsApi';
 import { insightsApi } from '../api/insightsApi';
+import { HvsSelector } from '../components/HvsSelector';
+import { VersionNotice } from '../components/VersionNotice';
+import { exportCode } from '../lib/versions';
+import { useHvsSelection } from '../lib/useHvsSelection';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { PageShell } from '../components/PageShell';
 import { SectionCard } from '../components/SectionCard';
@@ -76,9 +78,9 @@ function BenchmarkingSection() {
   // of two independent questionnaire rows — everything else keeps working exactly as before.
   const hvsEntriesQuery = useQuery({ queryKey: ['hvs-entries'], queryFn: questionnaireApi.listHvsEntries });
   const orgsQuery = useQuery({ queryKey: ['organizations'], queryFn: organizationsApi.list });
-  const [hvsKey, setHvsKey] = useState('');
+  const selection = useHvsSelection(hvsEntriesQuery.data);
 
-  const effectiveEntry = hvsEntriesQuery.data?.find((e) => e.key === hvsKey) ?? hvsEntriesQuery.data?.[0];
+  const effectiveEntry = selection.entry;
   const isGroup = effectiveEntry?.kind === 'group';
 
   const questionnaireQuery = useQuery({
@@ -107,19 +109,10 @@ function BenchmarkingSection() {
 
   return (
     <SectionCard title="Benchmarking">
-      <TextField
-        select
-        label="Assessment"
-        value={effectiveEntry?.key ?? ''}
-        onChange={(e) => setHvsKey(e.target.value)}
-        sx={{ mb: 2, minWidth: 320 }}
-      >
-        {hvsEntriesQuery.data?.map((entry) => (
-          <MenuItem key={entry.key} value={entry.key}>
-            {entry.name}
-          </MenuItem>
-        ))}
-      </TextField>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, mb: 2 }}>
+        <HvsSelector selection={selection} />
+      </Stack>
+      <VersionNotice selection={selection} />
       {isGroup ? (
         combinedQuery.data ? (
           <>
@@ -143,7 +136,7 @@ function BenchmarkingSection() {
             showKeiColumn={questionnaireQuery.data.effectivenessIndicators.length > 0}
             organizations={orgsQuery.data ?? []}
             onOrganizationSelect={(org) => navigate(`/admin/organizations/${org.id}`)}
-            exportFileNamePrefix={`admin-${questionnaireQuery.data.code}`}
+            exportFileNamePrefix={`admin-${exportCode(questionnaireQuery.data)}`}
           />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             Type an organization's name in the Organization filter (or click its name in a
@@ -209,7 +202,7 @@ function CrossOrgCommentCollectionSection({ questionnaireCode }: { questionnaire
       hvs={withReviewTag(questionnaire.hvsCategory, questionnaire.inReview)}
       title={`${questionnaire.name} — Comment Collection (all organizations)`}
       showOrganizationColumn
-      exportFileNamePrefix={`admin-${questionnaireCode}`}
+      exportFileNamePrefix={`admin-${exportCode(questionnaire)}`}
     />
   );
 }

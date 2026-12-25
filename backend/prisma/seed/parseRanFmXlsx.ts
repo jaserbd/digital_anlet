@@ -160,6 +160,7 @@ export function parseRanFmXlsx(xlsxPath?: string): ParsedQuestionnaire {
 
   return {
     code: 'RAN_FM_GB1059A',
+    sourceVersion: '2.0.0', // the workbook states no number; its weights are GB1059A v2.0.0's
     name: 'RAN Fault Management',
     networkType: 'RAN',
     hvsCategory: 'Fault Management',

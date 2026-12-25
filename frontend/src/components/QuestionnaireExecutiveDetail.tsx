@@ -16,6 +16,7 @@ import {
   type CognitiveActivityFilters,
 } from '../lib/cognitiveActivityFilters';
 import { withReviewTag } from '../lib/inReview';
+import { exportCode } from '../lib/versions';
 import { PageLoading } from './Loading';
 
 // Fetches everything one member questionnaire's section of an organization overview needs.
@@ -112,7 +113,7 @@ export function QuestionnaireExecutiveDetail({
   // Every table block collapses from its heading (remembered per page + questionnaire), like the
   // Comment Collection below; collapsed content stays mounted.
   const blockId = (name: string) => `${questionnaireCode}:${name}`;
-  const exportPrefix = `org-${organizationId}-${questionnaireCode}`;
+  const exportPrefix = `org-${organizationId}-${exportCode(questionnaire)}`;
 
   return (
     <>
@@ -172,7 +173,7 @@ export function QuestionnaireExecutiveDetail({
           domain={questionnaire.networkType}
           hvs={withReviewTag(questionnaire.hvsCategory, questionnaire.inReview)}
           title={`${questionnaire.name} — Comment Collection`}
-          exportFileNamePrefix={`org-${organizationId}-${questionnaireCode}`}
+          exportFileNamePrefix={exportPrefix}
           anonymized={anonymized}
         />
       </div>

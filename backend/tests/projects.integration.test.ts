@@ -43,6 +43,7 @@ const ORG_B = `${PREFIX}-org-b__`;
 const COUNTRY = `${PREFIX}-country__`;
 const QUESTIONNAIRE = 'CORE_STABILITY_GB1059B'; // 7 questions, one synthetic sub-scenario, no KEIs
 const RAN = 'RAN_FM_GB1059A';
+const RAN_V3 = 'RAN_FM_GB1523A_V3';
 const CORE_FM = 'CORE_FM_GB1059B';
 
 let server: Server;
@@ -278,7 +279,7 @@ describe('project-level Project Admins (real DB)', () => {
       adminId,
     );
     expect(result.project.organizations.map((o) => o.name).sort()).toEqual([ORG_A, `${PREFIX}-org-import__`].sort());
-    expect(result.project.questionnaireCodes).toEqual([CORE_FM, QUESTIONNAIRE, RAN].sort());
+    expect(result.project.questionnaireCodes).toEqual([CORE_FM, QUESTIONNAIRE, RAN_V3].sort()); // newest version
     expect(result.project.projectAdmins.map((a) => a.email).sort()).toEqual([email('consultant'), email('new-consultant')].sort());
     const byLabel = new Map(result.rows.filter((r) => r.sheet === 'Members').map((r) => [r.label, r]));
     expect(byLabel.get(email('new-consultant'))).toMatchObject({ status: 'created', tempPassword: expect.any(String) });
@@ -411,12 +412,13 @@ describe('Project Admin scoping over HTTP (real DB)', () => {
 
   it('leaves questionnaires still in review out of a new project until an Admin selects them', async () => {
     const inReview = await prisma.questionnaire.create({
-      data: { code: `${PREFIX}-in-review__`, name: 'In-review test questionnaire (R)', networkType: 'RAN', hvsCategory: 'Test', inReview: true },
+      data: { code: `${PREFIX}-in-review__`, family: `${PREFIX}-in-review__`, name: 'In-review test questionnaire (R)', networkType: 'RAN', hvsCategory: 'Test', inReview: true },
     });
     try {
       const project = await createProject(`${PREFIX}-project-in-review__`);
       expect(project.questionnaireCodes).not.toContain(inReview.code);
-      expect(project.questionnaireCodes).toContain(RAN);
+      expect(project.questionnaireCodes).toContain(RAN_V3); // the newest version only
+      expect(project.questionnaireCodes).not.toContain(RAN);
       const updated = await updateProject(project.id, { questionnaireCodes: [...project.questionnaireCodes, inReview.code] });
       expect(updated.questionnaireCodes).toContain(inReview.code);
       await deleteProject(project.id);
@@ -435,7 +437,7 @@ describe('Project Admin scoping over HTTP (real DB)', () => {
     expect((await api('GET', '/questionnaires', asAdmin())).json.length).toBeGreaterThan(1);
     expect((await api('POST', '/responses', asExecutive, { questionnaireCode: CORE_FM })).status).toBe(403);
     expect((await api('POST', '/responses', asProjectAdmin, { questionnaireCode: QUESTIONNAIRE })).json.id).toBe(existing.json.id);
-    const all = await prisma.questionnaire.findMany({ where: { isActive: true }, select: { code: true } });
+    const all = await prisma.questionnaire.findMany({ where: { isActive: true, version: 1 }, select: { code: true } });
     await updateProject(projectAId, { questionnaireCodes: all.map((q) => q.code) });
   });
 

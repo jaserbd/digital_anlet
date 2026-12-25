@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { AnswerOption, QuestionDto, SubScenarioDto } from '@anlet/shared';
 import { formatQuestionLabel } from '../lib/cognitiveActivity';
 import { categoryRowSpans, hasSubScenarioCategories } from '../lib/subScenarioCategories';
@@ -15,6 +15,8 @@ interface QuestionCardProps {
   comment: CommentState;
   onSelect: (subScenarioId: string, option: AnswerOption | null) => void;
   onCommentChange: (comment: CommentState) => void;
+  // The person's answer in the previous version, if any (components/PreviousAnswer.tsx).
+  previousAnswer?: ReactNode;
 }
 
 // Question-major layout (per FIRST_REVIEW.md): the question and its options are shown
@@ -28,6 +30,7 @@ export function QuestionCard({
   comment,
   onSelect,
   onCommentChange,
+  previousAnswer,
 }: QuestionCardProps) {
   const unansweredSubScenarioIds = subScenarios.filter((s) => !answers.has(s.id)).map((s) => s.id);
   // Categories render as a full-width heading row above each group rather than a column: the
@@ -50,6 +53,7 @@ export function QuestionCard({
           <p style={{ whiteSpace: 'pre-wrap', fontSize: '0.9em' }}>{question.answeringGuideline}</p>
         </details>
       )}
+      {previousAnswer}
       <OptionList options={question.options} />
 
       {/* Scrolls sideways on phones: the radio cells don't wrap. */}

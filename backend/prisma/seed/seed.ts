@@ -5,6 +5,7 @@ import { hashPassword } from '../../src/lib/password';
 import { normalizeEmail } from '../../src/lib/email';
 import type { ParsedQuestionnaire } from './parsedQuestionnaire.types';
 import { parseRanFmXlsx } from './parseRanFmXlsx';
+import { parseRanFmV3Xlsx } from './parseRanFmV3Xlsx';
 import { parseCoreFaultManagementXlsx, parseCoreStabilityXlsx } from './parseCoreFmXlsx';
 import { parseIpFmXlsx } from './parseIpFmXlsx';
 import { parseTransportMicrowaveXlsx, parseTransportOtnXlsx } from './parseTransportXlsx';
@@ -85,9 +86,16 @@ async function seedQuestionnaire(source: ParsedQuestionnaire) {
   // "(R)" marks a questionnaire still in review at TM Forum (REVIEW_QUESTIONNAIRES_PLAN.md) —
   // part of the stored name so every picker, header and Excel/PDF export shows it.
   const name = inReview ? `${parsed.name} (R)` : parsed.name;
+  // Versions of one assessment (QUESTIONNAIRE_VERSIONS_PLAN.md); a family of its own by default.
+  const versionFields = {
+    family: parsed.family ?? parsed.code,
+    version: parsed.version ?? 1,
+    sourceVersion: parsed.sourceVersion ?? null,
+  };
   const questionnaire = await prisma.questionnaire.upsert({
     where: { code: parsed.code },
     update: {
+      ...versionFields,
       name,
       inReview,
       networkType: parsed.networkType,
@@ -98,6 +106,7 @@ async function seedQuestionnaire(source: ParsedQuestionnaire) {
     },
     create: {
       code: parsed.code,
+      ...versionFields,
       name,
       inReview,
       networkType: parsed.networkType,
@@ -152,6 +161,7 @@ async function seedQuestionnaire(source: ParsedQuestionnaire) {
         answeringGuideline: q.answeringGuideline,
         complianceWithStandards: q.complianceWithStandards,
         standardSource: q.standardSource,
+        previousSortOrder: q.previousSortOrder ?? null,
       },
       create: {
         questionnaireId: questionnaire.id,
@@ -172,6 +182,7 @@ async function seedQuestionnaire(source: ParsedQuestionnaire) {
         answeringGuideline: q.answeringGuideline,
         complianceWithStandards: q.complianceWithStandards,
         standardSource: q.standardSource,
+        previousSortOrder: q.previousSortOrder ?? null,
       },
     });
   }
@@ -306,6 +317,7 @@ async function main() {
     await seedSuperAdmin();
   }
   await seedQuestionnaire(parseRanFmXlsx());
+  await seedQuestionnaire(parseRanFmV3Xlsx());
   await seedQuestionnaire(parseCoreFaultManagementXlsx());
   await seedQuestionnaire(parseCoreStabilityXlsx());
   await seedQuestionnaire(parseIpFmXlsx());

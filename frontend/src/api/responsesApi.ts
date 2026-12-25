@@ -1,6 +1,7 @@
 import type {
   CoreDomainSummaryDto,
   KeiAnswerDto,
+  PreviousAnswersDto,
   QuestionCommentDto,
   AnswerOption,
   ResponseDto,
@@ -11,6 +12,10 @@ import { apiClient } from './client';
 export const responsesApi = {
   getOrCreate: (questionnaireCode: string) =>
     apiClient.post<ResponseDto>('/responses', { questionnaireCode }),
+  getPreviousAnswers: (questionnaireCode: string) =>
+    apiClient.get<PreviousAnswersDto | null>(
+      `/responses/previous-answers?questionnaireCode=${encodeURIComponent(questionnaireCode)}`,
+    ),
   get: (responseId: string) => apiClient.get<ResponseDto>(`/responses/${responseId}`),
   // "Reset my answers" — Application Admins and Project Admins only (PROJECTS_PLAN.md).
   reset: (responseId: string) => apiClient.delete<void>(`/responses/${responseId}`),

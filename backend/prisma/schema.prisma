@@ -265,7 +265,13 @@ model Questionnaire {
   // Still "In Review" in TM Forum's questionnaire library (REVIEW_QUESTIONNAIRES_PLAN.md): the
   // seed appends " (R)" to its name, and new projects don't get it by default (opt-in).
   inReview      Boolean  @default(false)
+  // Versions of one assessment (QUESTIONNAIRE_VERSIONS_PLAN.md): each TM Forum version whose
+  // questions or scoring differ is its own questionnaire row (own code, questions and answers), so
+  // scores never mix. `family` ties them together, `version` orders them (1, 2, …) and
+  // `sourceVersion` is TM Forum's own number ("3.0.1"), shown as "v3.0.1".
+  family        String
   version       Int      @default(1)
+  sourceVersion String?
   isActive      Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -277,6 +283,8 @@ model Questionnaire {
   effectivenessIndicators EffectivenessIndicator[]
   projects                ProjectQuestionnaire[]
   projectSettings         QuestionnaireProjectSetting[]
+
+  @@unique([family, version])
 }
 
 // Admin-controlled per-(questionnaire, organization) open/close toggle (THIRD_REVIEW.md item
@@ -336,6 +344,9 @@ model Question {
   sortOrder         Int
   cognitiveActivity String // Intent | Awareness | Analysis | Decision | Execution (IAADE)
   serviceCapability String
+  // sortOrder of the equivalent question in the family's previous version, if there is one — shows
+  // people their earlier answer beside the new question (QUESTIONNAIRE_VERSIONS_PLAN.md).
+  previousSortOrder Int?
   questionText      String  @db.Text
   weight            Decimal @db.Decimal(5, 4) // within-questionnaire weight; all sum to 1
 

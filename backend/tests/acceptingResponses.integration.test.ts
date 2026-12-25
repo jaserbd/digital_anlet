@@ -52,6 +52,7 @@ beforeAll(async () => {
   const questionnaire = await prisma.questionnaire.create({
     data: {
       code: QUESTIONNAIRE_CODE,
+      family: QUESTIONNAIRE_CODE,
       name: 'Accepting-toggle test questionnaire',
       networkType: 'RAN',
       hvsCategory: 'Fault Management',

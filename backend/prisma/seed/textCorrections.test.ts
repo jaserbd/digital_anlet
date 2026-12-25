@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedQuestionnaire } from './parsedQuestionnaire.types';
 import { parseRanFmXlsx } from './parseRanFmXlsx';
+import { parseRanFmV3Xlsx } from './parseRanFmV3Xlsx';
 import { parseCoreFaultManagementXlsx, parseCoreStabilityXlsx } from './parseCoreFmXlsx';
 import { parseIpFmXlsx } from './parseIpFmXlsx';
 import { parseTransportMicrowaveXlsx, parseTransportOtnXlsx } from './parseTransportXlsx';
@@ -10,6 +11,7 @@ import { TEXT_CORRECTIONS, applyTextCorrections, normalizeSpacing, type TextCorr
 
 const parsedAll: ParsedQuestionnaire[] = [
   parseRanFmXlsx(),
+  parseRanFmV3Xlsx(),
   parseCoreFaultManagementXlsx(),
   parseCoreStabilityXlsx(),
   parseIpFmXlsx(),
