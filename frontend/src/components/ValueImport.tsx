@@ -6,7 +6,7 @@ import Chip from '@mui/material/Chip';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { downloadWorkbook } from '../lib/projectTemplate';
-import { formErrors, type ValueForm } from '../lib/valueForm';
+import { formErrors, toInputs, type ValueForm } from '../lib/valueForm';
 import { buildValueTemplate, chatGptPrompt, readValueFile, type NumberChange, type ParsedValueFile } from '../lib/valueTemplate';
 import { SectionCard } from './SectionCard';
 
@@ -62,7 +62,7 @@ export function ValueImport({
         <Preview
           name={parsed.name}
           file={parsed.file}
-          currentCurrency={form.currency}
+          current={form}
           isSaving={isSaving}
           saveError={saveError}
           onCancel={reset}
@@ -75,12 +75,12 @@ export function ValueImport({
         />
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' }, gap: 1.75 }}>
-          <Step number={1} title="Get the template" text="An empty Excel file with your teams.">
+          <Step number={1} title="Get the template" text="An Excel file with your teams, costs and revenue rows.">
             <Button
               variant="outlined"
               fullWidth
               onClick={() =>
-                void buildValueTemplate(form.teams, form.currency, assessment)
+                void buildValueTemplate(form, assessment)
                   .then((workbook) => downloadWorkbook(workbook, 'value-numbers-template.xlsx'))
                   .catch(() => setMessage({ text: 'The template could not be created. Please try again.', isError: true }))
               }
@@ -157,7 +157,7 @@ function Step({ number, title, text, children }: { number: number; title: string
 function Preview({
   name,
   file,
-  currentCurrency,
+  current,
   isSaving,
   saveError,
   onCancel,
@@ -165,15 +165,21 @@ function Preview({
 }: {
   name: string;
   file: ParsedValueFile;
-  currentCurrency: string;
+  current: ValueForm;
   isSaving: boolean;
   saveError: string | null;
   onCancel: () => void;
   onUse: () => void;
 }) {
   const problems = [...file.errors, ...(file.form ? [...new Set(Object.values(formErrors(file.form)))] : [])];
-  const newCurrency = file.form && file.form.currency !== currentCurrency ? file.form.currency : null;
-  const hasChanges = file.changes.length + file.addedTeams.length + file.removedTeams.length > 0 || !!newCurrency;
+  const newCurrency = file.form && file.form.currency !== current.currency ? file.form.currency : null;
+  // Also a new type or vendor, which is no number.
+  const lists = (f: ValueForm) => {
+    const { costItems, revenueItems } = toInputs(f);
+    return JSON.stringify([costItems, revenueItems]);
+  };
+  const listsChanged = !!file.form && lists(file.form) !== lists(current);
+  const hasChanges = file.changes.length + file.addedTeams.length + file.removedTeams.length > 0 || !!newCurrency || listsChanged;
   const unitOf = (c: NumberChange) => (c.unit === 'currency' ? file.form!.currency : (c.unit ?? ''));
   const estimates = file.changes.filter((c) => c.estimate).length;
   return (
@@ -198,9 +204,14 @@ function Preview({
           New teams: {file.addedTeams.join(', ')}
         </Alert>
       )}
+      {file.addedItems.length > 0 && (
+        <Alert severity="info" sx={{ mb: 1 }}>
+          New costs or revenue: {file.addedItems.join(', ')}
+        </Alert>
+      )}
       {newCurrency && (
         <Alert severity="info" sx={{ mb: 1 }}>
-          Currency: {currentCurrency} becomes {newCurrency}
+          Currency: {current.currency} becomes {newCurrency}
         </Alert>
       )}
       {file.skipped.length > 0 && (

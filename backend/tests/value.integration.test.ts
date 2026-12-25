@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma';
 import { createProject, updateProject } from '../src/modules/projects/projects.service';
 import { InvalidTargetScopeError } from '../src/modules/targets/targets.service';
-import { getValueCase, updateValueAssumptions, updateValueInputs } from '../src/modules/value/value.service';
+import { setValueEnabled, listOrganizations } from '../src/modules/organizations/organizations.service';
+import { canSeeValue, getValueCase, updateValueAssumptions, updateValueInputs } from '../src/modules/value/value.service';
 
 // Value calculator storage (PRE_CONSULTANT_PLAN.md M3) against the real local Postgres.
 
@@ -21,6 +22,11 @@ const EMPTY = {
   outageMinutes: null,
   customers: null,
   monthlyRevenue: null,
+  costItems: null,
+  revenueItems: null,
+  hoursToBudget: null,
+  oneTimeCost: null,
+  runningCost: null,
   estimates: [],
 };
 const OWN = { repairTime: { low: 5, expected: 10, high: 15 }, fieldTime: { low: 1, expected: 2, high: 3 } };
@@ -41,6 +47,23 @@ afterAll(async () => {
   await prisma.project.delete({ where: { id: projectId } });
   await prisma.opCo.deleteMany({ where: { organizationId: orgId } });
   await prisma.organization.delete({ where: { id: orgId } });
+});
+
+describe('value pilot', () => {
+  it('is off for a new organization, switched per organization, and always on for Application Admins', async () => {
+    const other = await prisma.organization.create({ data: { name: `${PREFIX}-other__` } });
+    try {
+      expect([await canSeeValue('EXECUTIVE', orgId), await canSeeValue('PROJECT_ADMIN', orgId), await canSeeValue('ADMIN', orgId)]).toEqual([false, false, true]);
+      expect(await setValueEnabled(orgId, true)).toMatchObject({ id: orgId, valueEnabled: true });
+      expect([await canSeeValue('EXECUTIVE', orgId), await canSeeValue('EXECUTIVE', other.id)]).toEqual([true, false]);
+      expect((await listOrganizations()).find((o) => o.id === orgId)?.valueEnabled).toBe(true);
+      await setValueEnabled(orgId, false);
+      expect(await canSeeValue('EXECUTIVE', orgId)).toBe(false);
+      await expect(setValueEnabled('none', true)).rejects.toThrow();
+    } finally {
+      await prisma.organization.delete({ where: { id: other.id } });
+    }
+  });
 });
 
 describe('value case', () => {

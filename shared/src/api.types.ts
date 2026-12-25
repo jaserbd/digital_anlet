@@ -39,6 +39,8 @@ export interface AuthenticatedUserDto {
   // True for every admin-created account until they set their own password (OVERVIEW.md
   // item 4) — ProtectedRoute redirects to /change-password before anything else while true.
   mustChangePassword: boolean;
+  // Whether the value pages (pilot) are shown: per organization, always for Application Admins.
+  canSeeValue: boolean;
   // An ADMIN who may also create/promote/demote admins (ADMIN_MANAGEMENT_PLAN.md).
   isSuperAdmin: boolean;
 }
@@ -241,6 +243,12 @@ export interface UncoveredSkipErrorDto {
 export interface OrganizationDto {
   id: string;
   name: string;
+}
+
+/** The Application Admin's list. */
+export interface ManagedOrganizationDto extends OrganizationDto {
+  /** Value pilot switched on for its people. */
+  valueEnabled: boolean;
 }
 
 // A client engagement (PROJECTS_PLAN.md, PROJECTS_V2_PLAN.md): organizations (an organization can
@@ -853,6 +861,29 @@ export interface ValueTeamDto {
   costPerHour: number | null;
 }
 
+export type ValueCostKind = 'tool' | 'interface' | 'contract' | 'penalty' | 'other';
+
+/** A yearly cost that changes on the way to the target: a tool, an interface, a contract, ... */
+export interface ValueCostItemDto {
+  id: string;
+  name: string;
+  kind: ValueCostKind;
+  /** Free text, may be empty. */
+  vendor: string;
+  costToday: number | null;
+  /** 0 = it ends; the same as today = it stays. */
+  costAtTarget: number | null;
+}
+
+/** A possible new or kept revenue. Potential only, never part of a saving. */
+export interface ValueRevenueItemDto {
+  id: string;
+  name: string;
+  customers: number | null;
+  /** Per customer and month. */
+  monthlyRevenue: number | null;
+}
+
 // The client's own numbers; null = not given yet.
 export interface ValueInputsDto {
   detailed: boolean;
@@ -868,6 +899,14 @@ export interface ValueInputsDto {
   outageMinutes: number | null;
   customers: number | null;
   monthlyRevenue: number | null;
+  /** Null = not set up yet; the form then offers placeholders. */
+  costItems: ValueCostItemDto[] | null;
+  revenueItems: ValueRevenueItemDto[] | null;
+  /** Percent of the freed working time that really lowers the budget; the rest is capacity. */
+  hoursToBudget: number | null;
+  // Cost of getting there.
+  oneTimeCost: number | null;
+  runningCost: number | null;
   /** Keys of the numbers that are estimates, not from the client ("faultTickets", "<team id>.minutes"). */
   estimates: string[];
 }

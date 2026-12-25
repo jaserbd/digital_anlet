@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
@@ -367,7 +368,17 @@ export function OrganizationDeepDivePage() {
                 {
                   key: 'value',
                   label: 'Value',
-                  content: <ValueCalculator organizationId={organizationId} questionnaireCode={memberCode} projectId={projectId} />,
+                  content: (
+                    <>
+                      {organization && !organization.valueEnabled && (
+                        <Alert severity="info" sx={{ mb: 2 }}>
+                          Only Application Admins see this page. To show it to {organization.name}, switch it on in the Management Console under
+                          Organizations.
+                        </Alert>
+                      )}
+                      <ValueCalculator organizationId={organizationId} questionnaireCode={memberCode} projectId={projectId} />
+                    </>
+                  ),
                 },
               ]
             : []),

@@ -1,10 +1,13 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { authorizedScope, handleKnownErrors, requireCode } from '../targets/targets.controller';
-import { getValueCase, updateValueAssumptions, updateValueInputs } from './value.service';
+import type { InsightsScope } from '../insights/insights.service';
+import { canSeeValue, getValueCase, updateValueAssumptions, updateValueInputs } from './value.service';
 
 const amount = (max: number) => z.number().finite().min(0).max(max).nullable();
 const minutes = amount(1e5);
+const itemId = z.string().min(1).max(40);
+const itemName = z.string().trim().min(1).max(80);
 const inputsSchema = z.object({
   questionnaireCode: z.string().min(1),
   opCoId: z.string().min(1).nullable(),
@@ -34,7 +37,27 @@ const inputsSchema = z.object({
     outageMinutes: amount(525600),
     customers: amount(1e10),
     monthlyRevenue: amount(1e9),
-    estimates: z.array(z.string().max(64)).max(200),
+    costItems: z
+      .array(
+        z.object({
+          id: itemId,
+          name: itemName,
+          kind: z.enum(['tool', 'interface', 'contract', 'penalty', 'other']),
+          vendor: z.string().trim().max(80),
+          costToday: amount(1e12),
+          costAtTarget: amount(1e12),
+        }),
+      )
+      .max(40)
+      .nullable(),
+    revenueItems: z
+      .array(z.object({ id: itemId, name: itemName, customers: amount(1e10), monthlyRevenue: amount(1e9) }))
+      .max(20)
+      .nullable(),
+    hoursToBudget: amount(100),
+    oneTimeCost: amount(1e12),
+    runningCost: amount(1e12),
+    estimates: z.array(z.string().max(64)).max(300),
   }),
 });
 const percent = z.number().min(0).max(100);
@@ -65,8 +88,16 @@ const assumptionsSchema = z.object({
   approved: z.boolean(),
 });
 
-export async function getValueCaseHandler(req: Request, res: Response) {
+/** The pilot is switched on per organization; Application Admins can always prepare it. */
+async function valueScope(req: Request, res: Response): Promise<InsightsScope | null> {
   const scope = authorizedScope(req, res);
+  if (!scope || (await canSeeValue(req.user!.role, scope.organizationId))) return scope;
+  res.status(403).json({ error: 'The value pilot is not switched on for this organization' });
+  return null;
+}
+
+export async function getValueCaseHandler(req: Request, res: Response) {
+  const scope = await valueScope(req, res);
   const code = scope && requireCode(req, res);
   if (!scope || !code) return;
   const opCoId = typeof req.query.opCoId === 'string' && req.query.opCoId ? req.query.opCoId : null;
@@ -78,11 +109,11 @@ export async function getValueCaseHandler(req: Request, res: Response) {
 }
 
 export async function updateValueInputsHandler(req: Request, res: Response) {
-  const scope = authorizedScope(req, res);
+  const scope = await valueScope(req, res);
   if (!scope) return;
   const parsed = inputsSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'One of the numbers is negative or too large, or a team has no name' });
+    res.status(400).json({ error: 'One of the numbers is negative or too large, or something has no name' });
     return;
   }
   try {
@@ -93,7 +124,7 @@ export async function updateValueInputsHandler(req: Request, res: Response) {
 }
 
 export async function updateValueAssumptionsHandler(req: Request, res: Response) {
-  const scope = authorizedScope(req, res);
+  const scope = await valueScope(req, res);
   if (!scope) return;
   const parsed = assumptionsSchema.safeParse(req.body);
   if (!parsed.success) {

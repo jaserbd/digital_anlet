@@ -116,6 +116,7 @@ M1 and M2 are designed together, so the results page is rebuilt only once.
 - Short baseline form (about 6-8 numbers); value range with visible formula.
 - **Done when** a Detecon expert has approved every figure and the calculation has been checked by hand.
 - **Status 2026-12-25**: calculator per team (NOC, domain team, specialists or vendor, field) and step of a fault, Excel template with a text for ChatGPT and a checked upload, level descriptions and approval built on `feature/value-calculator`.
+  Three kinds of value (budget savings, freed capacity, growth potential) with open lists for tools, contracts and new revenue, and the payback time.
   Open: expert approval, figures below level 3 and for site visits, value in the Excel/PDF reports.
 
 ### M4 - Use cases and roadmap (same pilot)

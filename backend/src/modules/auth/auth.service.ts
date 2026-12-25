@@ -1,3 +1,4 @@
+import { canSeeValue } from '../value/value.service';
 import type { AuthenticatedUserDto } from '@anlet/shared';
 import type { TokenPurpose } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -100,7 +101,7 @@ export async function switchContext(caller: RequestUser, membershipId: string | 
 // active membership's profile, since the profile can change after login (ProfilePage refetches
 // /api/auth/me after saving).
 export async function getAuthenticatedUser(caller: RequestUser): Promise<AuthenticatedUserDto | null> {
-  const [user, membership, contexts] = await Promise.all([
+  const [user, membership, contexts, seesValue] = await Promise.all([
     prisma.user.findUnique({ where: { id: caller.sub }, select: { mustChangePassword: true, isSuperAdmin: true } }),
     caller.membershipId
       ? prisma.membership.findUnique({
@@ -109,6 +110,7 @@ export async function getAuthenticatedUser(caller: RequestUser): Promise<Authent
         })
       : null,
     listUserContexts(caller.sub),
+    canSeeValue(caller.role, caller.organizationId),
   ]);
   if (!user) return null;
   return {
@@ -124,6 +126,7 @@ export async function getAuthenticatedUser(caller: RequestUser): Promise<Authent
     workingDomain: membership?.workingDomain ?? null,
     designation: membership?.designation ?? null,
     mustChangePassword: user.mustChangePassword,
+    canSeeValue: seesValue,
     isSuperAdmin: user.isSuperAdmin,
   };
 }

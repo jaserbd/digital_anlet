@@ -237,7 +237,7 @@ export function ExecutivePage() {
               ),
             },
             { key: 'gap', label: 'Gap', content: section('gap') },
-            ...(memberCode && hasValueContent(memberCode)
+            ...(memberCode && user?.canSeeValue && hasValueContent(memberCode)
               ? [
                   {
                     key: 'value',

@@ -88,6 +88,9 @@ model Organization {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Value pilot: whether its people see the value pages. Application Admins always do.
+  valueEnabled Boolean @default(false)
+
   projects        ProjectOrganization[]
   projectSettings QuestionnaireProjectSetting[]
 

@@ -37,6 +37,7 @@ import {
   type ValueResult,
 } from '../lib/value';
 import { formErrors, LEVEL_NAMES, STEP_FIELDS, toForm, toInputs, type ValueForm } from '../lib/valueForm';
+import { ValueCosts } from './ValueCosts';
 import { ValueImport } from './ValueImport';
 import { ValueNumbers } from './ValueNumbers';
 import { InnerTabs } from './PageTabs';
@@ -155,7 +156,15 @@ function Calculator({
   const result = calculateValue(inputs, own, start, target);
   const errors = formErrors(form);
   const serialize = (f: ValueForm) => JSON.stringify([f.currency, toInputs(f), Object.keys(formErrors(f))]);
-  const isDirty = serialize(form) !== serialize(toForm(saved.inputs, saved.currency, questionnaire.networkType));
+  const savedForm = toForm(saved.inputs, saved.currency, questionnaire.networkType);
+  const isDirty = serialize(form) !== serialize(savedForm);
+  // Numbers and Costs are saved together; the tabs show which of them has changes.
+  const costPart = (f: ValueForm) => {
+    const { costItems, revenueItems, oneTimeCost, runningCost, hoursToBudget } = toInputs(f);
+    return JSON.stringify([costItems, revenueItems, oneTimeCost, runningCost, hoursToBudget]);
+  };
+  const costsDirty = isDirty && costPart(form) !== costPart(savedForm);
+  const numbersDirty = isDirty && serialize({ ...form, costItems: [], revenueItems: [] }) !== serialize({ ...savedForm, costItems: [], revenueItems: [] });
 
   const saveMutation = useMutation({
     mutationFn: (data: Pick<UpdateValueInputsDto, 'inputs' | 'currency'>) =>
@@ -233,22 +242,72 @@ function Calculator({
           aria-live="polite"
         >
           <Result
-            wide
-            title="Lower operating cost per year"
-            range={result.costSaved}
+            main
+            title="Budget savings"
+            range={result.budgetSaved}
             format={money}
-            detail={result.costToday != null && `${onlyPart ? `${onlyPart} · ` : ''}Today ${money(result.costToday)}`}
+            detail={result.hoursInBudget ? `${money(result.hoursInBudget.expected)} of it from freed hours` : 'Tools, contracts, penalties'}
+            missing="Enter tools and contracts under Costs"
+          />
+          <Result
+            main
+            title="Freed capacity"
+            range={result.capacity}
+            format={money}
+            detail={`${onlyPart ? `${onlyPart}. ` : ''}Working time for other tasks`}
             missing={result.costToday == null ? 'Enter the client’s numbers' : noFigure}
           />
+          <Result
+            main
+            title="Growth potential"
+            range={result.growth == null ? null : { low: result.growth, expected: result.growth, high: result.growth }}
+            format={money}
+            detail="New revenue, not a saving"
+            missing="Enter new revenue under Costs"
+          />
+          <Typography variant="body2" color="text.secondary" sx={{ gridColumn: '1 / -1', textAlign: 'center' }}>
+            All per year. The three are different kinds of value, so we don&apos;t add them up.
+          </Typography>
+          <Result
+            half
+            title="Net budget saving per year"
+            range={result.netPerYear}
+            format={money}
+            detail={inputs.runningCost == null ? 'New running cost not given yet' : `After ${money(inputs.runningCost)} new running cost`}
+            missing="Needs the budget savings"
+          />
+          <Result
+            half
+            title="Payback time"
+            range={result.paybackYears == null ? null : { low: result.paybackYears, expected: result.paybackYears, high: result.paybackYears }}
+            format={formatYears}
+            detail={`${inputs.oneTimeCost != null ? `For ${money(inputs.oneTimeCost)} one-time cost` : ''}${
+              result.paybackWithCapacity != null ? `. With freed capacity: ${formatYears(result.paybackWithCapacity)}` : ''
+            }`}
+            missing={
+              inputs.oneTimeCost == null
+                ? 'Needs the one-time cost under Costs'
+                : result.netPerYear == null
+                  ? 'Needs the budget savings'
+                  : 'The budget savings alone don’t pay it back'
+            }
+          />
+          <Typography component="h3" variant="subtitle1" sx={{ gridColumn: '1 / -1', textAlign: 'center', mt: 1.5 }}>
+            Value of the freed working time
+          </Typography>
           {partTile(teamNames, result.office, 'Needs the numbers of the teams')}
           {partTile('Field team', result.field, 'Needs the field numbers')}
           <Result
+            fillsRow
             title="Working hours set free"
             range={result.hoursSaved}
             format={formatNumber}
             detail="The same saving, in hours"
             missing={result.office || result.field ? noFigure : 'Needs tickets and time'}
           />
+          <Typography component="h3" variant="subtitle1" sx={{ gridColumn: '1 / -1', textAlign: 'center', mt: 1.5 }}>
+            For the customers
+          </Typography>
           <Result
             title="Average repair time"
             range={result.repairHours}
@@ -264,6 +323,7 @@ function Calculator({
             missing={inputs.outageMinutes == null ? 'Needs the minutes today' : noFigure}
           />
           <Result
+            fillsRow
             title="Revenue protected"
             range={result.revenueProtected}
             format={money}
@@ -288,7 +348,7 @@ function Calculator({
           </Box>
         </Box>
 
-        {result.costToday == null && (
+        {result.costToday == null && result.budgetSaved == null && (
           <Box sx={{ textAlign: 'center' }}>
             <Button variant="contained" onClick={() => setPart('numbers')}>
               Enter the client&apos;s numbers
@@ -309,7 +369,7 @@ function Calculator({
         { key: 'result', label: 'Result', content: resultPage },
         {
           key: 'numbers',
-          label: isDirty ? 'Numbers (not saved)' : 'Numbers',
+          label: numbersDirty ? 'Numbers (not saved)' : 'Numbers',
           content: (
             <ValueNumbers
               form={form}
@@ -321,12 +381,30 @@ function Calculator({
               onSave={() => save(form)}
               summary={
                 <>
-                  Lower operating cost per year:{' '}
+                  Value of the freed working time per year:{' '}
                   <strong>
                     {result.costSaved ? money(result.costSaved.expected) : result.costToday == null ? 'enter numbers to see it' : noFigure}
                   </strong>
                 </>
               }
+            />
+          ),
+        },
+        {
+          key: 'costs',
+          label: costsDirty ? 'Costs (not saved)' : 'Costs',
+          content: (
+            <ValueCosts
+              form={form}
+              onChange={setForm}
+              errors={errors}
+              isDirty={isDirty}
+              isSaving={saveMutation.isPending}
+              saveError={saveError}
+              onSave={() => save(form)}
+              savedPerItem={Object.fromEntries(result.items.map((i) => [i.id, i.saved]))}
+              revenuePerItem={result.revenuePerItem}
+              money={money}
             />
           ),
         },
@@ -450,7 +528,7 @@ function Bars({ label, rows, format }: { label: string; rows: BarRow[]; format: 
           <Box role="cell" aria-hidden sx={{ order: { xs: 3, sm: 0 }, gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
             {r.value != null && biggest > 0 && (
               <Box
-                sx={{ height: 16, borderRadius: '0 4px 4px 0', bgcolor: 'primary.main', width: `${(r.value / biggest) * 100}%`, minWidth: r.value > 0 ? 2 : 0 }}
+                sx={{ height: 16, borderRadius: '0 4px 4px 0', bgcolor: 'primary.main', width: `${(Math.max(0, r.value) / biggest) * 100}%`, minWidth: r.value > 0 ? 2 : 0 }}
               />
             )}
           </Box>
@@ -513,14 +591,26 @@ function Savings({
     { key: 'field', label: 'Field team', value: inputs.fieldWaitingHours, empty: 'Not given' },
   ];
   const hasSteps = Object.keys(result.steps).length > 0;
+  const costs: BarRow[] = result.items.filter((i) => i.saved != null).map((i) => ({ key: i.id, label: i.name, value: i.saved, empty: '' }));
+  if (result.hoursInBudget) costs.push({ key: 'hours', label: 'Freed hours that lower the budget', value: result.hoursInBudget.expected, empty: '' });
   return (
     <>
-      <SectionCard centered title="Which team saves the most?" collapsible={false}>
+      {costs.length > 0 && (
+        <SectionCard centered title="Which costs go down?" collapsible={false}>
+          <Bars label="Budget saving per cost" rows={costs} format={money} />
+          {costs.some((c) => c.value! < 0) && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+              A minus means that this cost goes up.
+            </Typography>
+          )}
+        </SectionCard>
+      )}
+      <SectionCard centered title="Which team gets the most time back?" collapsible={false}>
         {result.costSaved ? (
           <>
             <Bars label="Saving per team" rows={teams} format={money} />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
-              Expected saving per year at level {target}.{!hasSteps && ' To see it per step as well, choose “Every step” under Numbers.'}
+              Value of the working time per year at level {target}.{!hasSteps && ' To see it per step as well, choose “Every step” under Numbers.'}
             </Typography>
           </>
         ) : (
@@ -528,7 +618,7 @@ function Savings({
         )}
       </SectionCard>
       {result.costSaved && hasSteps && (
-        <SectionCard centered title="Which step saves the most?" collapsible={false}>
+        <SectionCard centered title="Which step frees the most time?" collapsible={false}>
           <Bars label="Saving per step" rows={steps} format={money} />
         </SectionCard>
       )}
@@ -551,32 +641,38 @@ function Result({
   format,
   detail,
   missing,
-  wide = false,
+  main = false,
+  half = false,
+  fillsRow = false,
 }: {
   title: string;
   range: ValueRangeDto | null;
   format: (value: number) => string;
   detail: ReactNode;
   missing: string;
-  wide?: boolean;
+  /** One of the three kinds of value. */
+  main?: boolean;
+  half?: boolean;
+  /** The odd one out in the two columns of a phone. */
+  fillsRow?: boolean;
 }) {
   return (
     <Box
       sx={{
-        gridColumn: wide ? '1 / -1' : { md: 'span 2' },
+        gridColumn: main ? { xs: '1 / -1', md: 'span 2' } : { xs: fillsRow ? '1 / -1' : 'auto', md: half ? 'span 3' : 'span 2' },
         borderRadius: 1.5,
         px: 1,
         py: 2,
         textAlign: 'center',
-        bgcolor: wide ? 'primary.main' : '#faf6f8',
-        color: wide ? '#fff' : 'text.primary',
+        bgcolor: main ? 'primary.main' : '#faf6f8',
+        color: main ? '#fff' : 'text.primary',
         overflowWrap: 'anywhere',
       }}
     >
       <Typography sx={{ fontWeight: 700 }}>{title}</Typography>
       {range ? (
         <>
-          <Typography variant={wide ? 'h3' : 'h4'} component="div" sx={{ my: 0.5 }}>
+          <Typography variant={main ? 'h3' : 'h4'} component="div" sx={{ my: 0.5 }}>
             {format(range.expected)}
           </Typography>
           {range.low !== range.high && <Typography variant="body2">{formatRange(range, format)}</Typography>}
@@ -590,6 +686,9 @@ function Result({
     </Box>
   );
 }
+
+const formatYears = (years: number) =>
+  years < 1 ? `${Math.max(1, Math.round(years * 12))} months` : `${years.toFixed(1)} years`;
 
 const COLUMNS = ['low', 'expected', 'high'] as const;
 type RangeText = Record<(typeof COLUMNS)[number], string>;
@@ -682,6 +781,9 @@ function Percentages({
           {[
             ['Each team', 'tickets that reach it × working minutes × cost per hour × less work'],
             ['Field team', 'visits × hours × cost per hour × fewer and shorter visits'],
+            ['Budget savings', 'cost today − cost at the target, plus the freed hours that lower the budget'],
+            ['Payback time', 'one-time cost ÷ (budget savings − new running cost)'],
+            ['Growth potential', 'customers × monthly revenue × 12'],
             ['Revenue protected', 'customers × yearly revenue × share of the year without service × shorter repair time'],
           ].map(([title, formula]) => (
             <Box key={title} sx={{ bgcolor: '#faf6f8', borderRadius: 1.5, p: 1.75 }}>

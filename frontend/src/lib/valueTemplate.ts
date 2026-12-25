@@ -1,11 +1,28 @@
 import * as XLSX from 'xlsx';
-import { allFields, CURRENCIES, LEVEL_NAMES, MAX_TEAMS, nameKey, STEP_FIELDS, type TeamInfo, type ValueForm } from './valueForm';
+import {
+  COST_FIELDS,
+  COST_KINDS,
+  CURRENCIES,
+  LEVEL_NAMES,
+  MAX_COST_ITEMS,
+  MAX_REVENUE_ITEMS,
+  MAX_TEAMS,
+  nameKey,
+  numberFields,
+  REVENUE_FIELDS,
+  STEP_FIELDS,
+  type NumberField,
+  type TeamInfo,
+  type ValueForm,
+} from './valueForm';
 
 // The Excel file that carries the client's numbers into the value calculator, filled in by hand or
 // by ChatGPT. Everything it brings is checked here and shown before anything is saved.
 
 const TEAM_HEADERS = ['Team', 'Level'];
 const NUMBER_HEADERS = ['Section', 'Number', 'Unit', 'Value', 'Source', 'Note'];
+const COST_HEADERS = ['Name', 'Type', 'Vendor', ...COST_FIELDS.map((f) => f.label), 'Source', 'Note'];
+const REVENUE_HEADERS = ['Name', ...REVENUE_FIELDS.map((f) => f.label), 'Source', 'Note'];
 const SOURCES = ['From the client', 'Estimate'];
 
 /** What to tell ChatGPT together with the empty template. */
@@ -24,12 +41,19 @@ Rules for the numbers:
 - The minutes per step ("Detect and check alarms" and so on) are optional. Fill them in only if I give them.
 - Write plain numbers with a decimal point: 2.5, not "2,5 h". For 30% write 30.
 
+Costs and revenue (both sheets are optional, and every operator is different, so the rows are only examples):
+- The Costs sheet lists yearly costs that change: tools, interfaces between tools, contracts, SLA penalties and others. "Cost per year at the target" is what is left later: 0 if it is switched off, the same as today if it stays. Ask me; do not assume that something can be switched off.
+- Do not list work here that is already in the minutes of a team, for example a vendor that is also a team.
+- The New revenue sheet lists possible new offers or customers who stay longer. This is potential, so mark it as "Estimate" unless the client has a business case for it.
+- "Freed hours that lower the budget" is the percentage of saved working time that really reduces cost, for example less overtime or outsourcing. Leave it empty if I do not know.
+
 Rules for the file:
 - The Teams sheet lists the teams and their level (1 = NOC, 2 = domain team, 3 = specialists or vendor). You may rename, add or remove teams there. Then use the same team names in the Section column of the Numbers sheet; for a new team, copy the rows of another team.
-- Do not change the sheet names, the column headings or the texts in the Number column.
-- Do not write names of companies or people into the file.`;
+- Do not change the sheet names, the column headings or the texts in the Number column. In the Costs and New revenue sheets you may rename, add and remove rows.
+- Do not write the operator's name or names of people into the file. Names of tools and vendors are only needed if I give them.`;
 
-export async function buildValueTemplate(teams: TeamInfo[], currency: string, assessment: string) {
+export async function buildValueTemplate(form: ValueForm, assessment: string) {
+  const { teams, currency } = form;
   const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
 
@@ -39,6 +63,7 @@ export async function buildValueTemplate(teams: TeamInfo[], currency: string, as
     `Value calculator: the client's numbers for ${assessment}`,
     '',
     'Fill in the Value column of the Numbers sheet. Leave a number empty if you do not know it.',
+    'Costs and New revenue are optional: list the tools, contracts and offers of this client there.',
     'Upload the file in the app under Value > Import. You see everything before it is saved.',
     '',
     'To fill it in with ChatGPT, attach this file and paste the following text:',
@@ -59,17 +84,31 @@ export async function buildValueTemplate(teams: TeamInfo[], currency: string, as
   sheet.addRow(NUMBER_HEADERS);
   sheet.addRow(['Tickets', 'Currency', '', currency, '', '']);
   const optional = new Set<string>(STEP_FIELDS.map((f) => f.label));
-  for (const { section, field } of allFields(teams)) {
+  for (const { section, field } of numberFields(teams)) {
     sheet.addRow([section, field.label, field.unit === 'currency' ? 'Currency' : (field.unit ?? ''), null, '', optional.has(field.label) ? 'Optional' : '']);
   }
-  for (const target of [teamSheet, sheet]) {
+  const costSheet = workbook.addWorksheet('Costs');
+  costSheet.columns = [36, 14, 24, 22, 28, 18, 44].map((width) => ({ width }));
+  costSheet.addRow(COST_HEADERS);
+  form.costItems.forEach((i) => costSheet.addRow([i.name, COST_KINDS[i.kind], i.vendor]));
+  const revenueSheet = workbook.addWorksheet('New revenue');
+  revenueSheet.columns = [44, 16, 30, 18, 44].map((width) => ({ width }));
+  revenueSheet.addRow(REVENUE_HEADERS);
+  form.revenueItems.forEach((i) => revenueSheet.addRow([i.name]));
+  const sourceList = `"${SOURCES.join(',')}"`;
+  for (let row = 2; row <= 41; row++) {
+    costSheet.getCell(row, 2).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${Object.values(COST_KINDS).join(',')}"`] };
+    costSheet.getCell(row, 6).dataValidation = { type: 'list', allowBlank: true, formulae: [sourceList] };
+    revenueSheet.getCell(row, 4).dataValidation = { type: 'list', allowBlank: true, formulae: [sourceList] };
+  }
+  for (const target of [teamSheet, sheet, costSheet, revenueSheet]) {
     target.getRow(1).font = { bold: true };
     target.views = [{ state: 'frozen', ySplit: 1 }];
   }
   for (let row = 2; row <= sheet.rowCount; row++) {
     sheet.getCell(row, 4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBEEF5' } };
     if (row > 2)
-      sheet.getCell(row, 5).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${SOURCES.join(',')}"`] };
+      sheet.getCell(row, 5).dataValidation = { type: 'list', allowBlank: true, formulae: [sourceList] };
   }
   return workbook;
 }
@@ -92,6 +131,8 @@ export interface ParsedValueFile {
   skipped: string[];
   changes: NumberChange[];
   addedTeams: string[];
+  /** New rows of the Costs and New revenue sheets. */
+  addedItems: string[];
   removedTeams: string[];
   /** Numbers of the file that stay empty in the app too. */
   stillEmpty: number;
@@ -99,9 +140,11 @@ export interface ParsedValueFile {
 
 type Row = { row: number; values: Record<string, unknown> };
 
+const findSheetName = (workbook: XLSX.WorkBook, name: string) => workbook.SheetNames.find((n) => nameKey(n) === nameKey(name));
+
 /** Rows keyed by header, in any column order; a string is the problem. */
 function readRows(workbook: XLSX.WorkBook, name: string, headers: string[]): Row[] | string {
-  const actual = workbook.SheetNames.find((n) => nameKey(n) === nameKey(name));
+  const actual = findSheetName(workbook, name);
   if (!actual) return `The “${name}” sheet is missing. Please use the template.`;
   const grid = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[actual]!, { header: 1, blankrows: true, defval: '' });
   const found = (grid[0] ?? []).map((c) => nameKey(String(c)));
@@ -114,11 +157,14 @@ function readRows(workbook: XLSX.WorkBook, name: string, headers: string[]): Row
 }
 
 export function parseValueWorkbook(workbook: XLSX.WorkBook, current: ValueForm): ParsedValueFile {
-  const result: ParsedValueFile = { form: null, errors: [], skipped: [], changes: [], addedTeams: [], removedTeams: [], stillEmpty: 0 };
+  const result: ParsedValueFile = { form: null, errors: [], skipped: [], changes: [], addedTeams: [], addedItems: [], removedTeams: [], stillEmpty: 0 };
   const teamRows = readRows(workbook, 'Teams', TEAM_HEADERS);
   const numberRows = readRows(workbook, 'Numbers', ['Section', 'Number', 'Value', 'Source']);
-  for (const rows of [teamRows, numberRows]) if (typeof rows === 'string') result.errors.push(rows);
-  if (typeof teamRows === 'string' || typeof numberRows === 'string') return result;
+  // Optional, so a file without them changes nothing there.
+  const costRows = findSheetName(workbook, 'Costs') ? readRows(workbook, 'Costs', COST_HEADERS.slice(0, -1)) : [];
+  const revenueRows = findSheetName(workbook, 'New revenue') ? readRows(workbook, 'New revenue', REVENUE_HEADERS.slice(0, -1)) : [];
+  for (const rows of [teamRows, numberRows, costRows, revenueRows]) if (typeof rows === 'string') result.errors.push(rows);
+  if (typeof teamRows === 'string' || typeof numberRows === 'string' || typeof costRows === 'string' || typeof revenueRows === 'string') return result;
 
   // Teams keep their id, and so their numbers, when the name is the same.
   const teams: TeamInfo[] = [];
@@ -140,16 +186,37 @@ export function parseValueWorkbook(workbook: XLSX.WorkBook, current: ValueForm):
   result.removedTeams = current.teams.filter((t) => !teams.some((n) => n.id === t.id)).map((t) => t.name);
 
   const form: ValueForm = { ...current, teams, values: { ...current.values }, estimates: [...current.estimates] };
-  const fields = new Map(allFields(teams).map((f) => [`${nameKey(f.section)}|${nameKey(f.field.label)}`, f]));
+  const fields = new Map(numberFields(teams).map((f) => [`${nameKey(f.section)}|${nameKey(f.field.label)}`, f]));
   const sections = new Set([...fields.values()].map((f) => nameKey(f.section)));
   const steps = new Set(STEP_FIELDS.map((f) => f.key as string));
   const seen = new Set<string>();
   let hasSteps = false;
 
+  /** Checks one number and puts it into the form; returns why it was refused. */
+  const accept = (key: string, section: string, field: NumberField, raw: string | number, source: unknown): string | null => {
+    // Text like "2,5" or "1,200" is ambiguous, so it is refused rather than guessed.
+    const value = typeof raw === 'number' ? raw : /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isFinite(value)) return `“${raw}” is not a plain number like 2.5`;
+    if (value < 0 || value > field.max) return `${value} is outside 0 to ${field.max.toLocaleString('en-GB')}`;
+    // 0.3 in a percent column is almost always 30% written as an Excel percentage.
+    if (field.unit === '%' && value > 0 && value < 1) return `${value}% looks wrong; for ${Math.round(value * 100)}% write ${Math.round(value * 100)}`;
+    // Only what is marked as coming from the client counts as such.
+    const estimate = nameKey(String(source)) !== nameKey(SOURCES[0]!);
+    const after = String(value);
+    const before = form.values[key]?.trim() || null;
+    if (before == null || Number(before) !== value || form.estimates.includes(key) !== estimate) {
+      result.changes.push({ key, section, label: field.label, unit: field.unit, before, after, estimate });
+    }
+    form.values[key] = after;
+    form.estimates = [...form.estimates.filter((k) => k !== key), ...(estimate ? [key] : [])];
+    return null;
+  };
+  const cell = (value: unknown) => (typeof value === 'number' ? value : String(value).trim());
+
   for (const { row, values } of numberRows) {
     const [section, label] = [String(values.Section).trim(), String(values.Number).trim()];
-    const raw = typeof values.Value === 'number' ? values.Value : String(values.Value).trim();
-    const skip = (reason: string) => result.skipped.push(`Row ${row}, ${section || '?'} · ${label || '?'}: ${reason}`);
+    const raw = cell(values.Value);
+    const skip = (reason: string) => result.skipped.push(`Numbers, row ${row}, ${section || '?'} · ${label || '?'}: ${reason}`);
     if (nameKey(label) === 'currency') {
       const currency = String(raw).toUpperCase();
       if (CURRENCIES.includes(currency) || currency === current.currency) form.currency = currency;
@@ -159,43 +226,62 @@ export function parseValueWorkbook(workbook: XLSX.WorkBook, current: ValueForm):
     const known = fields.get(`${nameKey(section)}|${nameKey(label)}`);
     if (raw === '') {
       if (known && !steps.has(known.field.key) && !form.values[known.key]) result.stillEmpty++;
-      continue;
-    }
-    if (!known) {
+    } else if (!known) {
       skip(sections.has(nameKey(section)) ? 'the app does not know this number' : `“${section}” is not on the Teams sheet`);
-      continue;
-    }
-    if (seen.has(known.key)) {
+    } else if (seen.has(known.key)) {
       skip('listed twice, the first one counts');
-      continue;
+    } else {
+      const refused = accept(known.key, known.section, known.field, raw, values.Source);
+      if (refused) skip(refused);
+      else {
+        seen.add(known.key);
+        if (steps.has(known.field.key)) hasSteps = true;
+      }
     }
-    // Text like "2,5" or "1,200" is ambiguous, so it is refused rather than guessed.
-    const value = typeof raw === 'number' ? raw : /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
-    if (!Number.isFinite(value)) {
-      skip(`“${raw}” is not a plain number like 2.5`);
-      continue;
-    }
-    if (value < 0 || value > known.field.max) {
-      skip(`${value} is outside 0 to ${known.field.max.toLocaleString('en-GB')}`);
-      continue;
-    }
-    // 0.3 in a percent column is almost always 30% written as an Excel percentage.
-    if (known.field.unit === '%' && value > 0 && value < 1) {
-      skip(`${value}% looks wrong; for ${Math.round(value * 100)}% write ${Math.round(value * 100)}`);
-      continue;
-    }
-    seen.add(known.key);
-    if (steps.has(known.field.key)) hasSteps = true;
-    // Only what is marked as coming from the client counts as such.
-    const estimate = nameKey(String(values.Source)) !== nameKey(SOURCES[0]!);
-    const after = String(value);
-    const before = form.values[known.key]?.trim() || null;
-    if (before == null || Number(before) !== value || form.estimates.includes(known.key) !== estimate) {
-      result.changes.push({ key: known.key, section: known.section, label: known.field.label, unit: known.field.unit, before, after, estimate });
-    }
-    form.values[known.key] = after;
-    form.estimates = [...form.estimates.filter((k) => k !== known.key), ...(estimate ? [known.key] : [])];
   }
+
+  /** Adds and updates the rows of an open list. Rows that are only in the app stay, except
+   * placeholders without a number. */
+  const readList = <T extends { id: string; name: string }>(
+    sheet: string,
+    rows: Row[],
+    list: T[],
+    listFields: NumberField[],
+    max: number,
+    details: (values: Record<string, unknown>, existing: T | undefined) => Omit<T, 'id' | 'name'>,
+  ): T[] => {
+    if (rows.length === 0) return list;
+    const inFile: T[] = [];
+    for (const { row, values } of rows) {
+      const name = String(values.Name).trim();
+      const skip = (reason: string) => result.skipped.push(`${sheet}, row ${row}, ${name || '?'}: ${reason}`);
+      if (!nameKey(name) || name.length > 80) skip('it needs a name of up to 80 characters');
+      else if (inFile.some((i) => nameKey(i.name) === nameKey(name))) skip('listed twice, the first one counts');
+      else {
+        const existing = list.find((i) => nameKey(i.name) === nameKey(name));
+        const id = existing?.id ?? crypto.randomUUID();
+        if (!existing) result.addedItems.push(name);
+        inFile.push({ ...details(values, existing), id, name } as T);
+        for (const field of listFields) {
+          const raw = cell(values[field.label]);
+          const refused = raw === '' ? null : accept(`${id}.${field.key}`, name, field, raw, values.Source);
+          if (refused) skip(`${field.label}: ${refused}`);
+        }
+      }
+    }
+    const kept = list.filter((i) => !inFile.some((n) => n.id === i.id) && listFields.some((f) => form.values[`${i.id}.${f.key}`]?.trim()));
+    if (inFile.length + kept.length > max) result.errors.push(`${sheet}: at most ${max} rows are possible.`);
+    return [...inFile, ...kept];
+  };
+  form.costItems = readList('Costs', costRows, current.costItems, COST_FIELDS, MAX_COST_ITEMS, (values, existing) => {
+    const kind = Object.entries(COST_KINDS).find(([, label]) => nameKey(label) === nameKey(String(values.Type)))?.[0];
+    return {
+      kind: (kind as keyof typeof COST_KINDS | undefined) ?? existing?.kind ?? 'other',
+      vendor: String(values.Vendor).trim().slice(0, 80) || (existing?.vendor ?? ''),
+    };
+  });
+  form.revenueItems = readList('New revenue', revenueRows, current.revenueItems, REVENUE_FIELDS, MAX_REVENUE_ITEMS, () => ({}));
+  if (result.errors.length) return result;
   if (hasSteps) form.detailed = true;
   return { ...result, form };
 }

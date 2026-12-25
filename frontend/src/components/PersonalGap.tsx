@@ -7,6 +7,7 @@ import { responseGapQueryKey, targetsApi } from '../api/targetsApi';
 import { gapTiles } from '../lib/gap';
 import { GapCapabilities, LevelTiles } from './GapView';
 import { LevelPicker } from './LevelPicker';
+import { useAuth } from '../context/AuthContext';
 import { LevelValues } from './LevelValues';
 import { hasValueContent } from '../lib/value';
 import { SectionCard } from './SectionCard';
@@ -55,6 +56,7 @@ export function PersonalGap({
   questionnaire: QuestionnaireDto;
   data: ResponseGapDto;
 }) {
+  const { user } = useAuth();
   const { gap, officialTarget, expectedLevel } = data;
   return (
     <>
@@ -78,7 +80,7 @@ export function PersonalGap({
         </SectionCard>
       )}
       {gap && <GapCapabilities gap={gap} questionnaire={questionnaire} />}
-      {gap && hasValueContent(questionnaire.code) && <LevelValues today={gap.todayScore} target={gap.targetLevel} />}
+      {gap && user?.canSeeValue && hasValueContent(questionnaire.code) && <LevelValues today={gap.todayScore} target={gap.targetLevel} />}
     </>
   );
 }

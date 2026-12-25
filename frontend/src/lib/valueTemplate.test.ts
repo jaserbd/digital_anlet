@@ -16,6 +16,11 @@ const EMPTY: ValueInputsDto = {
   outageMinutes: null,
   customers: null,
   monthlyRevenue: null,
+  costItems: null,
+  revenueItems: null,
+  hoursToBudget: null,
+  oneTimeCost: null,
+  runningCost: null,
   estimates: [],
 };
 const start = () => toForm(EMPTY, 'EUR', 'RAN');
@@ -26,8 +31,9 @@ async function upload(
   cells: [section: string, number: string, value: unknown, source?: string][],
   teams?: unknown[][],
   extraRows: unknown[][] = [],
+  sheets: Record<string, unknown[][]> = {},
 ) {
-  const built = await buildValueTemplate(form.teams, form.currency, 'RAN Fault Management');
+  const built = await buildValueTemplate(form, 'RAN Fault Management');
   const workbook = XLSX.read(await built.xlsx.writeBuffer(), { type: 'array' });
   const rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets.Numbers!, { header: 1, defval: '' });
   for (const [section, number, value, source = 'From the client'] of cells) {
@@ -37,6 +43,7 @@ async function upload(
   }
   workbook.Sheets.Numbers = XLSX.utils.aoa_to_sheet([...rows, ...extraRows]);
   if (teams) workbook.Sheets.Teams = XLSX.utils.aoa_to_sheet([['Team', 'Level'], ...teams]);
+  for (const [name, content] of Object.entries(sheets)) workbook.Sheets[name] = XLSX.utils.aoa_to_sheet(content);
   return parseValueWorkbook(workbook, form);
 }
 
@@ -101,6 +108,34 @@ describe('value template', () => {
     expect(inputs.detailed).toBe(true);
   });
 
+  it('reads the open lists, drops empty placeholders and keeps other rows with numbers', async () => {
+    const form = { ...start(), values: { 'support.costToday': '500', 'support.costAtTarget': '400' } };
+    const costs = ['Name', 'Type', 'Vendor', 'Cost per year today', 'Cost per year at the target', 'Source'];
+    const parsed = await upload(form, [], undefined, [], {
+      Costs: [costs, ['Ticket tool', 'Tool', '', 90, 0, 'From the client'], ['Old probe', 'gadget', 'V', 70, '1,5', '']],
+      'New revenue': [['Name', 'Customers', 'Monthly revenue per customer', 'Source'], ['Gaming offer', 1000, 5, 'Estimate']],
+    });
+    expect(parsed.addedItems).toEqual(['Old probe', 'Gaming offer']);
+    expect(parsed.skipped).toEqual(['Costs, row 3, Old probe: Cost per year at the target: “1,5” is not a plain number like 2.5']);
+    const inputs = toInputs(parsed.form!);
+    expect(inputs.costItems!.map((i) => [i.name, i.kind, i.vendor, i.costToday, i.costAtTarget])).toEqual([
+      ['Ticket tool', 'tool', '', 90, 0],
+      ['Old probe', 'other', 'V', 70, null],
+      ['Vendor support contract', 'contract', '', 500, 400],
+    ]);
+    expect(inputs.revenueItems).toMatchObject([{ name: 'Gaming offer', customers: 1000, monthlyRevenue: 5 }]);
+    // Saved and loaded again, nothing counts as changed.
+    expect(JSON.stringify(toInputs(toForm(inputs, 'EUR', 'RAN')))).toBe(JSON.stringify(inputs));
+    expect(inputs.estimates).toHaveLength(3); // the probe without a source, and both revenue numbers
+  });
+
+  it('still reads a file without the optional sheets', async () => {
+    const built = await buildValueTemplate(start(), 'RAN Fault Management');
+    const workbook = XLSX.read(await built.xlsx.writeBuffer(), { type: 'array' });
+    workbook.SheetNames = workbook.SheetNames.filter((n) => n !== 'Costs' && n !== 'New revenue');
+    expect(parseValueWorkbook(workbook, start())).toMatchObject({ errors: [], form: start() });
+  });
+
   it('refuses a file with wrong sheets or teams', async () => {
     expect(parseValueWorkbook(XLSX.utils.book_new(XLSX.utils.aoa_to_sheet([['x']]), 'Other'), start()).errors).toHaveLength(2);
     const parsed = await upload(start(), [], [['NOC', 4], ['A', 2], ['a', 2]]);
@@ -111,7 +146,7 @@ describe('value template', () => {
 
 describe('value form', () => {
   it('survives saving and loading', () => {
-    const form = { ...start(), detailed: true, values: { faultTickets: '10', 'noc.detect': '3', costPerHour: '45' }, estimates: ['noc.detect'] };
+    const form = { ...start(), costItems: [], detailed: true, values: { faultTickets: '10', 'noc.detect': '3', costPerHour: '45' }, estimates: ['noc.detect'] };
     expect(toForm(toInputs(form), 'EUR', 'RAN')).toEqual(form);
   });
 

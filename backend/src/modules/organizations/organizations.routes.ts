@@ -14,7 +14,7 @@ import {
 } from '../insights/insights.controller';
 import { getOrganizationGapHandler, getTargetsHandler, updateTargetsHandler } from '../targets/targets.controller';
 import { getValueCaseHandler, updateValueAssumptionsHandler, updateValueInputsHandler } from '../value/value.controller';
-import { createOrganizationHandler, deleteOrganizationHandler, listOrganizationsHandler } from './organizations.controller';
+import { createOrganizationHandler, deleteOrganizationHandler, listOrganizationsHandler, setValueEnabledHandler } from './organizations.controller';
 
 // Per-route middleware (not router.use(...)) deliberately — a blanket router-level
 // requireRole('ADMIN') would intercept every sub-path under /organizations, including
@@ -23,6 +23,7 @@ export const organizationsRouter = Router();
 
 organizationsRouter.get('/', authenticate, requireRole('ADMIN'), asyncHandler(listOrganizationsHandler));
 organizationsRouter.post('/', authenticate, requireRole('ADMIN'), asyncHandler(createOrganizationHandler));
+organizationsRouter.put('/:id/value-enabled', authenticate, requireRole('ADMIN'), asyncHandler(setValueEnabledHandler));
 organizationsRouter.delete('/:id', authenticate, requireRole('ADMIN'), asyncHandler(deleteOrganizationHandler));
 
 // Registered before /:orgId/questionnaire-summary: distinct single-segment path, but kept
@@ -96,8 +97,8 @@ organizationsRouter.get('/:orgId/targets', authenticate, requireRole(...DASHBOAR
 organizationsRouter.put('/:orgId/targets', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(updateTargetsHandler));
 organizationsRouter.get('/:orgId/gap', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(getOrganizationGapHandler));
 
-// Value calculator (PRE_CONSULTANT_PLAN.md M3). Holds money, so never for Normal Users; the
-// percentages and their approval are the consultants' (Project / Application Admins).
+// Value calculator (PRE_CONSULTANT_PLAN.md M3). Holds money, so never for Normal Users;
+// valueScope refuses organizations without the pilot. The percentages and their approval are the consultants' (Project / Application Admins).
 organizationsRouter.get('/:orgId/value', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(getValueCaseHandler));
 organizationsRouter.put('/:orgId/value', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(updateValueInputsHandler));
 organizationsRouter.put(

@@ -31,6 +31,11 @@ const inputs: ValueInputsDto = {
   outageMinutes: 60,
   customers: 2_000_000,
   monthlyRevenue: 15,
+  costItems: null,
+  revenueItems: null,
+  hoursToBudget: null,
+  oneTimeCost: null,
+  runningCost: null,
   estimates: [],
 };
 const withTeam = (index: number, change: Partial<ValueTeamDto>): ValueInputsDto => ({
@@ -93,6 +98,40 @@ describe('value calculation', () => {
     expect(r.incomplete).toEqual(['RAN']);
     expect(r.office!.costToday).toBe(1_500_000);
     expect(calculateValue(withTeam(2, { ticketShare: null, minutes: null, costPerHour: null }), null, 2.65, 4).incomplete).toEqual([]);
+  });
+
+  // Tool 300,000 -> 0, contract 500,000 -> 400,000, a tool with an unknown future: 400,000 a year.
+  const costItems: ValueInputsDto['costItems'] = [
+    { id: 'a', name: 'Tool', kind: 'tool', vendor: '', costToday: 300_000, costAtTarget: 0 },
+    { id: 'b', name: 'Contract', kind: 'contract', vendor: '', costToday: 500_000, costAtTarget: 400_000 },
+    { id: 'c', name: 'Unknown', kind: 'tool', vendor: '', costToday: 200_000, costAtTarget: null },
+  ];
+
+  it('keeps budget savings, freed capacity and growth apart', () => {
+    const revenueItems = [{ id: 'r', name: 'Premium', customers: 1_000, monthlyRevenue: 20 }];
+    const r = calculateValue({ ...inputs, costItems, revenueItems, runningCost: 150_000, oneTimeCost: 500_000 }, null, 2.65, 4);
+    expect(r.items.map((i) => i.saved)).toEqual([300_000, 100_000, null]);
+    expect(r.budgetSaved!.expected).toBe(400_000);
+    expect(r.hoursInBudget).toBeNull();
+    expect(r.capacity!.expected).toBeCloseTo(1_402_500);
+    expect(r.netPerYear!.expected).toBe(250_000);
+    expect(r.paybackYears).toBe(2);
+    expect(r.paybackWithCapacity).toBeCloseTo(500_000 / 1_652_500);
+    expect(r.growth).toBe(240_000);
+  });
+
+  it('moves the agreed part of the freed hours into the budget, never counting it twice', () => {
+    const r = calculateValue({ ...inputs, costItems, hoursToBudget: 20 }, null, 2.65, 4);
+    expect(r.hoursInBudget!.expected).toBeCloseTo(280_500);
+    expect(r.budgetSaved!.expected).toBeCloseTo(680_500);
+    expect(r.budgetSaved!.expected - 400_000 + r.capacity!.expected).toBeCloseTo(r.costSaved!.expected);
+  });
+
+  it('shows a loss as a loss, without a payback time', () => {
+    const r = calculateValue({ ...inputs, costItems, runningCost: 450_000, oneTimeCost: 100 }, null, 2.65, 4);
+    expect(r.netPerYear!.expected).toBe(-50_000);
+    expect(r.paybackYears).toBeNull();
+    expect(calculateValue(inputs, null, 2.65, 4)).toMatchObject({ budgetSaved: null, netPerYear: null, growth: null });
   });
 
   it('never counts waiting time', () => {

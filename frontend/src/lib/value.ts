@@ -177,6 +177,23 @@ export interface ValueResult {
   outageMinutes: ValueRangeDto | null;
   revenueAtRiskToday: number | null;
   revenueProtected: ValueRangeDto | null;
+  /** Lower cost per item; null while one of its two costs is missing. */
+  items: { id: string; name: string; saved: number | null }[];
+  /** Money that really leaves the budget: the items, and the agreed part of the freed hours. */
+  budgetSaved: ValueRangeDto | null;
+  /** The part of `costSaved` that is in `budgetSaved`. */
+  hoursInBudget: ValueRangeDto | null;
+  /** The rest of `costSaved`: people have time for other work. */
+  capacity: ValueRangeDto | null;
+  /** `budgetSaved` minus the yearly cost of the new solution. */
+  netPerYear: ValueRangeDto | null;
+  /** Null without a one-time cost, or when it is never paid back. */
+  paybackYears: number | null;
+  /** The same if the freed capacity counted as money too. */
+  paybackWithCapacity: number | null;
+  revenuePerItem: Record<string, number | null>;
+  /** Yearly revenue of new or kept customers. Never part of a saving. */
+  growth: number | null;
 }
 
 const MINUTES_PER_YEAR = 365 * 24 * 60;
@@ -262,7 +279,34 @@ export function calculateValue(
     inputs.outageMinutes == null ? null : inputs.outageMinutes / MINUTES_PER_YEAR,
   );
   const costs = [office?.costToday, field?.costToday].filter((c) => c != null);
+  const costSaved = add(office?.costSaved ?? null, field?.costSaved ?? null);
+
+  const items = (inputs.costItems ?? []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    saved: item.costToday == null || item.costAtTarget == null ? null : item.costToday - item.costAtTarget,
+  }));
+  const known = items.flatMap((item) => item.saved ?? []);
+  const itemsSaved = known.length ? known.reduce((a, b) => a + b, 0) : null;
+  const share = (inputs.hoursToBudget ?? 0) / 100;
+  const hoursInBudget = costSaved && share > 0 ? map(costSaved, (v) => v * share) : null;
+  const capacity = costSaved && map(costSaved, (v) => v * (1 - share));
+  const budgetSaved = add(itemsSaved == null ? null : map({ low: 1, expected: 1, high: 1 }, () => itemsSaved), hoursInBudget);
+  const netPerYear = budgetSaved && map(budgetSaved, (v) => v - (inputs.runningCost ?? 0));
+  const payback = (perYear: number | undefined) =>
+    inputs.oneTimeCost == null || perYear == null || perYear <= 0 ? null : inputs.oneTimeCost / perYear;
+  const revenuePerItem = Object.fromEntries((inputs.revenueItems ?? []).map((r) => [r.id, product(r.customers, r.monthlyRevenue, 12)]));
+  const revenues = Object.values(revenuePerItem).filter((v) => v != null);
   return {
+    items,
+    revenuePerItem,
+    budgetSaved,
+    hoursInBudget,
+    capacity,
+    netPerYear,
+    paybackYears: payback(netPerYear?.expected),
+    paybackWithCapacity: capacity ? payback((budgetSaved?.expected ?? 0) - (inputs.runningCost ?? 0) + capacity.expected) : null,
+    growth: revenues.length ? revenues.reduce((a, b) => a + b, 0) : null,
     office,
     teams,
     field,
@@ -270,7 +314,7 @@ export function calculateValue(
     unsplit: sumParts(unsplit),
     incomplete,
     costToday: costs.length ? costs.reduce((a, b) => a + b, 0) : null,
-    costSaved: add(office?.costSaved ?? null, field?.costSaved ?? null),
+    costSaved,
     hoursSaved: add(office?.hoursSaved ?? null, field?.hoursSaved ?? null),
     repairHours: left(inputs.repairHours),
     outageMinutes: left(inputs.outageMinutes),

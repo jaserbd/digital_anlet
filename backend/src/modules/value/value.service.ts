@@ -1,4 +1,5 @@
 import type {
+  Role,
   UpdateValueAssumptionsDto,
   UpdateValueInputsDto,
   ValueAssumptionsDto,
@@ -26,8 +27,20 @@ const NO_INPUTS: ValueInputsDto = {
   outageMinutes: null,
   customers: null,
   monthlyRevenue: null,
+  costItems: null,
+  revenueItems: null,
+  hoursToBudget: null,
+  oneTimeCost: null,
+  runningCost: null,
   estimates: [],
 };
+
+/** Whether someone acting in this role and organization sees the value pilot. */
+export async function canSeeValue(role: Role, organizationId: string): Promise<boolean> {
+  if (role === 'ADMIN') return true;
+  const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { valueEnabled: true } });
+  return organization?.valueEnabled ?? false;
+}
 
 async function familyOf(questionnaireCode: string): Promise<string> {
   const questionnaire = await prisma.questionnaire.findUnique({ where: { code: questionnaireCode }, select: { family: true } });

@@ -1,8 +1,10 @@
 import { prisma } from '../../lib/prisma';
 
+const ORGANIZATION_FIELDS = { id: true, name: true, valueEnabled: true } as const;
+
 export function listOrganizations() {
   return prisma.organization.findMany({
-    select: { id: true, name: true },
+    select: ORGANIZATION_FIELDS,
     orderBy: { name: 'asc' },
   });
 }
@@ -20,7 +22,7 @@ export async function createOrganization(name: string) {
     throw new OrganizationNameTakenError();
   }
   return prisma.$transaction(async (tx) => {
-    const org = await tx.organization.create({ data: { name }, select: { id: true, name: true } });
+    const org = await tx.organization.create({ data: { name }, select: ORGANIZATION_FIELDS });
     const questionnaires = await tx.questionnaire.findMany({ select: { id: true } });
     if (questionnaires.length > 0) {
       await tx.questionnaireOrgSetting.createMany({
@@ -33,6 +35,13 @@ export async function createOrganization(name: string) {
     }
     return org;
   });
+}
+
+/** Switches the value pilot on or off for one organization. Its numbers are kept either way. */
+export async function setValueEnabled(id: string, valueEnabled: boolean) {
+  const { count } = await prisma.organization.updateMany({ where: { id }, data: { valueEnabled } });
+  if (count === 0) throw new OrganizationNotFoundError();
+  return prisma.organization.findUniqueOrThrow({ where: { id }, select: ORGANIZATION_FIELDS });
 }
 
 // Admin-only delete (ADMIN.md item 1). Blocked (not cascaded) if the organization still has

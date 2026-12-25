@@ -16,6 +16,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
+import Switch from '@mui/material/Switch';
 import { organizationsApi } from '../api/organizationsApi';
 import { opCoApi } from '../api/opCoApi';
 import { usersApi } from '../api/usersApi';
@@ -118,6 +119,15 @@ function ManageOrganizationsSection() {
     },
   });
 
+  const setValue = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => organizationsApi.setValueEnabled(id, enabled),
+    onSuccess: () => {
+      setRowMessage(null);
+      return queryClient.invalidateQueries({ queryKey: ['organizations'] });
+    },
+    onError: (err, { id }) => setRowMessage({ id, text: err instanceof ApiError ? err.message : 'Failed to change the value pilot' }),
+  });
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
@@ -149,12 +159,17 @@ function ManageOrganizationsSection() {
           {message.text}
         </Alert>
       )}
-      <CollapsibleTable label="Organizations" count={orgsQuery.data?.length ?? 0}>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        Value (pilot): when it is on, the organization&apos;s Executives and Project Admins see the value calculator, and its users see what
+        each level means, without money. Application Admins always see it.
+      </Typography>
+      <CollapsibleTable forceOpen label="Organizations" count={orgsQuery.data?.length ?? 0}>
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
               <TableRow>
                 <TableCell>Name</TableCell>
+                <TableCell align="center">Value (pilot)</TableCell>
                 <TableCell />
               </TableRow>
             </TableHead>
@@ -162,6 +177,14 @@ function ManageOrganizationsSection() {
               {orgsQuery.data?.map((org) => (
                 <TableRow key={org.id}>
                   <TableCell>{org.name}</TableCell>
+                  <TableCell align="center">
+                    <Switch
+                      checked={org.valueEnabled}
+                      disabled={setValue.isPending}
+                      onChange={(_e, enabled) => setValue.mutate({ id: org.id, enabled })}
+                      slotProps={{ input: { 'aria-label': `Value pilot for ${org.name}` } }}
+                    />
+                  </TableCell>
                   <TableCell>
                     <Button
                       size="small"
@@ -182,7 +205,7 @@ function ManageOrganizationsSection() {
               ))}
               {orgsQuery.data?.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={2}>No organizations yet.</TableCell>
+                  <TableCell colSpan={3}>No organizations yet.</TableCell>
                 </TableRow>
               )}
             </TableBody>

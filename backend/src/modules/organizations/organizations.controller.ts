@@ -7,6 +7,7 @@ import {
   OrganizationHasDependentsError,
   OrganizationNameTakenError,
   OrganizationNotFoundError,
+  setValueEnabled,
 } from './organizations.service';
 
 const createOrgSchema = z.object({
@@ -33,6 +34,20 @@ export async function createOrganizationHandler(req: Request, res: Response) {
       return;
     }
     throw err;
+  }
+}
+
+export async function setValueEnabledHandler(req: Request, res: Response) {
+  const parsed = z.object({ enabled: z.boolean() }).safeParse(req.body);
+  if (!parsed.success || typeof req.params.id !== 'string') {
+    res.status(400).json({ error: 'Invalid request body' });
+    return;
+  }
+  try {
+    res.json(await setValueEnabled(req.params.id, parsed.data.enabled));
+  } catch (err) {
+    if (!(err instanceof OrganizationNotFoundError)) throw err;
+    res.status(404).json({ error: 'Not found' });
   }
 }
 

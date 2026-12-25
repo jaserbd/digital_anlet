@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -20,9 +18,9 @@ import {
   TEAM_FIELDS,
   type NumberField,
   type TeamInfo,
-  type ValueForm,
 } from '../lib/valueForm';
 import { SectionCard } from './SectionCard';
+import { SaveBar, ValueField, type ValueEditorProps } from './ValueField';
 
 const [TICKETS, FIELD_TEAM, CUSTOMERS] = GENERAL_SECTIONS as [
   (typeof GENERAL_SECTIONS)[number],
@@ -40,42 +38,12 @@ export function ValueNumbers({
   isSaving,
   saveError,
   onSave,
-}: {
-  form: ValueForm;
-  onChange: (form: ValueForm) => void;
-  errors: Record<string, string>;
-  summary: ReactNode;
-  isDirty: boolean;
-  isSaving: boolean;
-  saveError: string | null;
-  onSave: () => void;
-}) {
+}: ValueEditorProps & { summary: ReactNode }) {
   const canSave = isDirty && !isSaving && Object.keys(errors).length === 0;
   const setTeam = (id: string, change: Partial<TeamInfo>) =>
     onChange({ ...form, teams: form.teams.map((t) => (t.id === id ? { ...t, ...change } : t)) });
 
-  const field = (key: string, f: NumberField) => (
-    <TextField
-      key={key}
-      label={f.label}
-      type="number"
-      value={form.values[key] ?? ''}
-      // Typing a number confirms it, so it is no longer an estimate.
-      onChange={(e) =>
-        onChange({ ...form, values: { ...form.values, [key]: e.target.value }, estimates: form.estimates.filter((k) => k !== key) })
-      }
-      // Scrolling the page must not change a number.
-      onWheel={(e) => (e.target as HTMLElement).blur()}
-      error={!!errors[key]}
-      helperText={errors[key] ?? (form.estimates.includes(key) ? 'Estimate' : undefined)}
-      slotProps={{
-        htmlInput: { min: 0, max: f.max, step: 'any', inputMode: 'decimal' },
-        input: f.unit
-          ? { endAdornment: <InputAdornment position="end">{f.unit === 'currency' ? form.currency : f.unit}</InputAdornment> }
-          : undefined,
-      }}
-    />
-  );
+  const field = (key: string, f: NumberField) => <ValueField key={key} id={key} field={f} form={form} onChange={onChange} errors={errors} />;
 
   return (
     <SectionCard centered title="The client's numbers" collapsible={false}>
@@ -212,16 +180,7 @@ export function ValueNumbers({
           {CUSTOMERS.fields.map((f) => field(f.key, f))}
         </Box>
 
-        <Box sx={{ display: 'grid', maxWidth: 480, mx: 'auto', mt: 3 }}>
-          <Button type="submit" variant="contained" disabled={!canSave}>
-            {isSaving ? 'Saving…' : isDirty ? 'Save numbers' : 'Saved'}
-          </Button>
-        </Box>
-        {saveError && (
-          <Alert severity="error" sx={{ mt: 1.5 }}>
-            {saveError}
-          </Alert>
-        )}
+        <SaveBar errors={errors} isDirty={isDirty} isSaving={isSaving} saveError={saveError} />
       </Box>
     </SectionCard>
   );
