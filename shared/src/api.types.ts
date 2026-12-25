@@ -832,3 +832,50 @@ export interface OrganizationGapDto {
   gap: GapDto | null;
   natCos: NatCoGapDto[];
 }
+
+// Value calculator (PRE_CONSULTANT_PLAN.md M3). The client's own numbers; null = not given yet.
+export interface ValueInputsDto {
+  ticketsPerYear: number | null;
+  fieldHoursPerTicket: number | null;
+  costPerHour: number | null;
+  repairHours: number | null;
+  outageMinutes: number | null;
+  customers: number | null;
+  monthlyRevenue: number | null;
+}
+
+/** Percent, low <= expected <= high. */
+export interface ValueRangeDto {
+  low: number;
+  expected: number;
+  high: number;
+}
+
+export interface ValueAssumptionsDto {
+  repairTime: ValueRangeDto;
+  fieldTime: ValueRangeDto;
+}
+
+export interface ValueCaseDto {
+  // Of the whole organization, or of the requested NatCo.
+  inputs: ValueInputsDto;
+  currency: string;
+  // Shared by the organization and its NatCos; null = the published defaults.
+  assumptions: ValueAssumptionsDto | null;
+  // Null = still a draft.
+  approvedAt: string | null;
+  approvedBy: string | null;
+}
+
+export interface UpdateValueInputsDto {
+  questionnaireCode: string;
+  opCoId: string | null;
+  inputs: ValueInputsDto;
+  currency: string;
+}
+
+export interface UpdateValueAssumptionsDto {
+  questionnaireCode: string;
+  assumptions: ValueAssumptionsDto | null;
+  approved: boolean;
+}

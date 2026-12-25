@@ -17,6 +17,8 @@ import { BenchmarkTable } from '../components/BenchmarkTable';
 import { CombinedBenchmarkTable } from '../components/CombinedBenchmarkTable';
 import { MemberPicker, PageTabs } from '../components/PageTabs';
 import { useViewParam } from '../lib/useViewParam';
+import { hasValueContent } from '../lib/value';
+import { ValueCalculator } from '../components/ValueCalculator';
 import {
   QuestionnaireExecutiveDetail,
   type ExecutiveSection,
@@ -235,6 +237,15 @@ export function ExecutivePage() {
               ),
             },
             { key: 'gap', label: 'Gap', content: section('gap') },
+            ...(memberCode && hasValueContent(memberCode)
+              ? [
+                  {
+                    key: 'value',
+                    label: 'Value',
+                    content: <ValueCalculator organizationId={organizationId} questionnaireCode={memberCode} />,
+                  },
+                ]
+              : []),
             { key: 'people', label: anonymized ? 'Participation' : 'Respondents', single: true, content: section('people') },
             { key: 'answers', label: 'Answers', single: true, content: section('answers') },
             ...(hasIndicators ? [{ key: 'indicators', label: 'Indicators', single: true, content: section('indicators') }] : []),

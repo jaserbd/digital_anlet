@@ -4,6 +4,7 @@ import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
+import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined';
 import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined';
 import GroupAddOutlinedIcon from '@mui/icons-material/GroupAddOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
@@ -22,6 +23,7 @@ import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 export const TAB_ICONS: Record<string, ReactElement> = {
   overview: <DashboardOutlinedIcon />,
   gap: <TrendingUpIcon />,
+  value: <CalculateOutlinedIcon />,
   people: <GroupsOutlinedIcon />,
   users: <GroupsOutlinedIcon />,
   answers: <FactCheckOutlinedIcon />,

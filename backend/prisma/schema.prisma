@@ -43,6 +43,7 @@ model Project {
   memberships    Membership[]
   settings       QuestionnaireProjectSetting[]
   targets        Target[]
+  valueCases     ValueCase[]
 }
 
 model ProjectOrganization {
@@ -96,6 +97,7 @@ model Organization {
   questionnaireOrgSettings QuestionnaireOrgSetting[]
   referenceListEntries     ReferenceListEntry[]
   targets                  Target[]
+  valueCases               ValueCase[]
 }
 
 enum ReferenceListCategory {
@@ -141,6 +143,7 @@ model OpCo {
 
   memberships Membership[]
   targets     Target[]
+  valueCases  ValueCase[]
 
   @@unique([organizationId, name])
 }
@@ -607,6 +610,31 @@ model Target {
   year      Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  opCoId         String?
+  opCo           OpCo?        @relation(fields: [opCoId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, projectId, opCoId, family])
+}
+
+// Value calculator (PRE_CONSULTANT_PLAN.md M3). One row per scope and assessment family; the row
+// without a NatCo also holds the percentages and their approval for the whole scope.
+// Unique index is NULLS NOT DISTINCT (migration), like Target.
+model ValueCase {
+  id          String    @id @default(cuid())
+  family      String
+  inputs      Json      @default("{}")
+  currency    String    @default("EUR")
+  // Null = the published default percentages.
+  assumptions Json?
+  approvedAt  DateTime?
+  approvedBy  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   projectId      String?
   project        Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)

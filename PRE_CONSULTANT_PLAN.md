@@ -115,6 +115,8 @@ M1 and M2 are designed together, so the results page is rebuilt only once.
 - "What each level means" page: operations, customer and business for levels 1-4.
 - Short baseline form (about 6-8 numbers); value range with visible formula.
 - **Done when** a Detecon expert has approved every figure and the calculation has been checked by hand.
+- **Status 2026-12-25**: calculator, level descriptions and approval built on `feature/value-calculator`.
+  Open: expert approval, figures below level 3 and for site visits, value in the Excel/PDF reports.
 
 ### M4 - Use cases and roadmap (same pilot)
 

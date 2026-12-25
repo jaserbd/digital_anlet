@@ -244,6 +244,13 @@ Supersedes the "same person in several organizations" parts of "Multi-organizati
 - Routes: `GET/PUT /organizations/:orgId/targets`, `GET /organizations/:orgId/gap[?opCoId=]` (averages only), `GET /responses/:id/gap`, `PUT /responses/:id/expectation`.
 - UI: `PersonalGap` (Gap tab of a result), `OrganizationGap` (dashboards), `LevelRows` (today → target rows), `ScoreBreakdownTable` as a grid of boxes (includes the former sub-scenario summary). Gap is in the Excel/PDF reports.
 
+### Value calculator (`PRE_CONSULTANT_PLAN.md` M3, pilot: RAN Fault Management)
+
+- **`ValueCase`** per project + organization + family (+ NatCo): the client's seven numbers and currency. The row without a NatCo also holds the percentages (`assumptions`, null = published defaults) and their approval, shared by all NatCos; saving percentages without `approved` withdraws the approval. Unique index is `NULLS NOT DISTINCT`.
+- **Money is never shown to Normal Users**: `GET/PUT /organizations/:orgId/value` are Executive / Project Admin / Admin; `PUT .../value/assumptions` (percentages, approval) Project Admin / Admin only. Normal Users see only `LevelValues` (words) under their gap.
+- **The calculation is frontend-only** (`lib/value.ts`, live while typing, never stored). The published percentages describe the step from level 3 to 4 only, so `appliedShare` counts them in proportion to the part of that step still ahead; own percentages cover the client's whole way. No figure is shown, rather than 0, where there is no evidence. Lower field cost and hours set free are the same saving: never add them.
+- `hasValueContent` lists questionnaire codes on purpose: a new version gets the content only after someone has checked it. Sources and open decisions: the M3 draft document.
+
 ### Sub-pages instead of long pages
 
 - `components/PageTabs.tsx` splits the Executive dashboard, Organization Deep-Dive, Admin, Management Console, Manage project and personal results into sub-pages with a sticky tab bar. Open tab = `?view=` (`lib/useViewParam.ts`; personal results keep it in local state), dashboard assessment/version = `?hvs=&version=` (`useHvsSelection`), so Back and refresh return to the same place. Visited sub-pages stay mounted (filters, typed text).

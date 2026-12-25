@@ -7,6 +7,8 @@ import { responseGapQueryKey, targetsApi } from '../api/targetsApi';
 import { gapTiles } from '../lib/gap';
 import { GapCapabilities, LevelTiles } from './GapView';
 import { LevelPicker } from './LevelPicker';
+import { LevelValues } from './LevelValues';
+import { hasValueContent } from '../lib/value';
 import { SectionCard } from './SectionCard';
 
 /** "Which level do you expect?" — the person's own view, kept apart from the official target. */
@@ -76,6 +78,7 @@ export function PersonalGap({
         </SectionCard>
       )}
       {gap && <GapCapabilities gap={gap} questionnaire={questionnaire} />}
+      {gap && hasValueContent(questionnaire.code) && <LevelValues today={gap.todayScore} target={gap.targetLevel} />}
     </>
   );
 }

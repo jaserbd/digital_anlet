@@ -23,7 +23,7 @@ const updateTargetsSchema = z.object({
 });
 const expectationSchema = z.object({ level: levelSchema.nullable() });
 
-function handleKnownErrors(err: unknown, res: Response): void {
+export function handleKnownErrors(err: unknown, res: Response): void {
   if (err instanceof QuestionnaireNotFoundError || err instanceof ResponseNotFoundError) {
     res.status(404).json({ error: 'Not found' });
   } else if (err instanceof ForbiddenError) {
@@ -38,7 +38,7 @@ function handleKnownErrors(err: unknown, res: Response): void {
 }
 
 /** Executives and Project Admins: their active organization and project. Application Admins: any. */
-function authorizedScope(req: Request, res: Response): InsightsScope | null {
+export function authorizedScope(req: Request, res: Response): InsightsScope | null {
   const orgId = requireParam(req, 'orgId');
   if (!canViewOrganization(req.user!, orgId)) {
     res.status(403).json({ error: 'Forbidden' });
@@ -47,7 +47,7 @@ function authorizedScope(req: Request, res: Response): InsightsScope | null {
   return insightsScope(req, orgId);
 }
 
-function requireCode(req: Request, res: Response): string | null {
+export function requireCode(req: Request, res: Response): string | null {
   const code = req.query.questionnaireCode;
   if (typeof code === 'string' && code) return code;
   res.status(400).json({ error: 'questionnaireCode query param is required' });
