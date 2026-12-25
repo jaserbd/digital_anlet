@@ -635,8 +635,13 @@ type BenchmarkRowWithFlag = BenchmarkRowDto & { optionalUnassigned: boolean };
 
 // Drops the synthetic "no OpCo" rows nobody in them has submitted (EXECUTIVE_FEEDBACK_PLAN.md) — in
 // the combined table only when both questionnaires' rows are empty, so the two sets stay paired.
+// Also drops NatCos without anybody in them while another row of the same organization + project has
+// people (e.g. a vendor's old per-country entries, merged into one but kept as names).
 function visibleBenchmarkRows(rows: BenchmarkRowWithFlag[], keep?: (row: BenchmarkRowWithFlag) => boolean): BenchmarkRowDto[] {
+  const unit = (r: BenchmarkRowWithFlag) => `${r.projectId ?? 'none'}:${r.organizationId}`;
+  const withPeople = new Set(rows.filter((r) => r.respondentCount > 0 && !r.optionalUnassigned).map(unit));
   return rows
+    .filter((r) => r.respondentCount > 0 || !withPeople.has(unit(r)))
     .filter((r) => !r.optionalUnassigned || r.submittedCount > 0 || (keep?.(r) ?? false))
     .map(({ optionalUnassigned: _ignored, ...row }) => row);
 }

@@ -264,6 +264,13 @@ Supersedes the "same person in several organizations" parts of "Multi-organizati
 - **Design scale** (`theme.ts` typography): h3 key number, h4 second number, h5 page title, h6 card title, subtitle1 block title, body1 text, body2 tables/labels/notes, caption errors. Use a variant, not an own `fontSize`; greys, tints and corners come from the same small set.
 - This supersedes "collapsible blocks" for the dashboard sections and the "spider diagram always visible" rule above.
 
+### Network assessed vs. where people work
+
+- `Membership.opCoId` (NatCo) = the **network the person assesses**; every result groups by it. `Membership.location` = the country they work in, information only, never used for grouping. Vendor people in several countries who assess one network share one NatCo; asking for "country / company" once split a vendor into one result per country.
+- `updateOwnProfile` / `ProfilePage`: with a single NatCo nobody is asked, it is assigned. `PATCH /users/:id/memberships/:membershipId {opCoId}` corrects someone's network (Application and Project Admins, "Network assessed" in the users table); answers and personal scores stay.
+- Dashboards leave out NatCos without anybody in them once another NatCo of the same organization + project has people (`visibleBenchmarkRows`), so old names can stay without showing as empty results.
+- An operator and its vendor in one project are **two organizations**: neither sees the other's results, averages are never mixed, and only Application Admins compare them (Admin → Benchmarking).
+
 ### Org hierarchy and profile completion (from `FIRST_REVIEW.md`)
 
 Real-world usage feedback after the MVP demo described large CSP groups with multiple NatCos/OpCos per Organization, and users self-identifying their Country/Company/Working Domain/Designation before answering. Decisions locked in for this:

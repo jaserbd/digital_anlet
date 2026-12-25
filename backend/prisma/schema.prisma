@@ -221,8 +221,11 @@ model Membership {
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id])
 
+  // The network this person assesses (their answers count for it), not where they work.
   opCoId        String?
   opCo          OpCo?   @relation(fields: [opCoId], references: [id])
+  // The country they work in: information only, never used for grouping results.
+  location      String?
   workingDomain String?
   designation   String?
 

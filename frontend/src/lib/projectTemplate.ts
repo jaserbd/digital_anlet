@@ -165,7 +165,9 @@ export async function buildProjectTemplate(lists: TemplateLists, questionnaires:
 
 const PROFILE_INSTRUCTIONS = [
   ['   NatCo, Country, Working domain and Designation (optional) complete the person\'s profile, so they are not asked'],
-  ['   on first login. A NatCo is matched ignoring capitals and spacing; a new one is created when its Country is given.'],
+  ['   on first login. NatCo and Country mean the network the person assesses, not where they work: people from'],
+  ['   several countries who assess one network all get the same NatCo.'],
+  ['   A NatCo is matched ignoring capitals and spacing; a new one is created when its Country is given.'],
   ['   Working domain and Designation are matched the same way; values not in the lists yet are added to them.'],
   ['   For people who already have these fields, only empty ones are filled — nothing is overwritten.'],
 ];

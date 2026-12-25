@@ -34,6 +34,8 @@ export interface AuthenticatedUserDto {
   // The active membership's profile (null in the admin context). Null until completed —
   // a NORMAL_USER membership with opCoId == null is routed to /profile before answering.
   opCoId: string | null;
+  // The country the person works in; information only.
+  location: string | null;
   workingDomain: string | null;
   designation: string | null;
   // True for every admin-created account until they set their own password (OVERVIEW.md
@@ -393,6 +395,7 @@ export interface MembershipDto {
   projectName: string | null;
   opCoId: string | null;
   opCoName: string | null;
+  location: string | null;
   workingDomain: string | null;
   designation: string | null;
   // Responses recorded under this membership — a membership with any can't be removed.
@@ -438,6 +441,8 @@ export interface UpdateMembershipRequestDto {
   // (USERS_TABLE_PLAN.md, PROJECTS_V2_PLAN.md) — given together.
   organizationId?: string;
   projectId?: string | null;
+  // Corrects the network the person assesses; their answers count for it from then on.
+  opCoId?: string;
 }
 
 // "Create user" with an email that already exists (and a non-admin role) adds a membership to

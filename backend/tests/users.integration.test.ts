@@ -10,6 +10,7 @@ import {
   CannotChangeOwnRoleError,
   CannotModifyAdminError,
   MembershipHasResponsesError,
+  OpCoNotInOrganizationError,
   OtherOrganizationError,
   SeveralMembershipsError,
   StaysInOrganizationError,
@@ -266,6 +267,27 @@ describe('memberships (real DB)', () => {
     await expect(getOrCreateResponse({ sub: userId, membershipId: null }, 'RAN_FM_GB1059A')).rejects.toBeInstanceOf(
       NoMembershipError,
     );
+  });
+
+  it('corrects the network someone assesses, only to one of their organization, keeping their answers', async () => {
+    const network = (name: string, organizationId: string) => prisma.opCo.create({ data: { name, country: 'X', organizationId } });
+    const [wrong, right, foreign] = await Promise.all([
+      network('__integration-test-users-wrong__', orgAId),
+      network('__integration-test-users-right__', orgAId),
+      network('__integration-test-users-foreign__', orgBId),
+    ]);
+    const userId = await createRawUser('network', { organizationId: orgAId, memberOf: [{ organizationId: orgAId, role: 'NORMAL_USER' }] });
+    const { id } = await prisma.membership.findFirstOrThrow({ where: { userId } });
+    await prisma.membership.update({ where: { id }, data: { opCoId: wrong.id, location: 'Romania' } });
+    const response = await getOrCreateResponse({ sub: userId, membershipId: id }, 'RAN_FM_GB1059A');
+
+    await expect(updateMembership(adminId, userId, id, { opCoId: foreign.id })).rejects.toBeInstanceOf(OpCoNotInOrganizationError);
+    const user = await updateMembership(adminId, userId, id, { opCoId: right.id });
+    expect(user.memberships[0]).toMatchObject({ id, opCoId: right.id, location: 'Romania', organizationId: orgAId, role: 'NORMAL_USER' });
+    expect((await prisma.questionnaireResponse.findUniqueOrThrow({ where: { id: response.id } })).membershipId).toBe(id);
+    await prisma.opCo.deleteMany({ where: { id: { in: [wrong.id, foreign.id] } } });
+    await prisma.membership.update({ where: { id }, data: { opCoId: null } });
+    await prisma.opCo.delete({ where: { id: right.id } });
   });
 
   it('moves a membership with its answers to another organization, clearing its NatCo', async () => {

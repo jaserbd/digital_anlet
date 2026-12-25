@@ -13,6 +13,8 @@ import {
   DesignationNotInCatalogError,
   WorkingDomainNotInCatalogError,
   updateOwnProfile,
+  LocationNotInCatalogError,
+  OpCoRequiredError,
 } from '../src/modules/users/users.service';
 
 // Integration test against the real local Postgres, following the existing
@@ -110,6 +112,43 @@ describe('createOpCo catalog validation (real DB)', () => {
     opCoIds.push(opCo.id);
 
     expect(opCo.name).toBe(natCo.name);
+  });
+});
+
+describe('the network someone assesses (real DB)', () => {
+  it('is assigned without asking when there is only one, and never taken from where they work', async () => {
+    const organization = await prisma.organization.create({ data: { name: '__integration-test-reflists-network__' } });
+    const entries = await Promise.all([
+      createReferenceListEntry({ category: 'WORKING_DOMAIN', name: '__integration-test-network-domain__' }),
+      createReferenceListEntry({ category: 'DESIGNATION', name: '__integration-test-network-designation__' }),
+      createReferenceListEntry({ category: 'COUNTRY', name: '__integration-test-network-country__' }),
+    ]);
+    const [workingDomain, designation, location] = entries.map((e) => e.name) as [string, string, string];
+    const first = await prisma.opCo.create({ data: { name: 'Finland', country: 'Finland', organizationId: organization.id } });
+    const user = await prisma.user.create({
+      data: {
+        email: '__integration-test-reflists-network__@example.com',
+        passwordHash: 'not-a-real-hash',
+        role: 'NORMAL_USER',
+        organizationId: organization.id,
+        memberships: { create: { organizationId: organization.id, role: 'NORMAL_USER' } },
+      },
+    });
+    try {
+      const caller = await requestUserFor(user.id);
+      await updateOwnProfile(caller, { workingDomain, designation, location });
+      const saved = await prisma.membership.findFirstOrThrow({ where: { userId: user.id } });
+      expect(saved).toMatchObject({ opCoId: first.id, location });
+      await expect(updateOwnProfile(caller, { workingDomain, designation, location: 'Nowhere' })).rejects.toBeInstanceOf(LocationNotInCatalogError);
+
+      await prisma.opCo.create({ data: { name: 'Sweden', country: 'Sweden', organizationId: organization.id } });
+      await expect(updateOwnProfile(caller, { workingDomain, designation, location })).rejects.toBeInstanceOf(OpCoRequiredError);
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.opCo.deleteMany({ where: { organizationId: organization.id } });
+      await prisma.organization.delete({ where: { id: organization.id } });
+      await prisma.referenceListEntry.deleteMany({ where: { id: { in: entries.map((e) => e.id) } } });
+    }
   });
 });
 

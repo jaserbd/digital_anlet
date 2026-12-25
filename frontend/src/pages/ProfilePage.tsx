@@ -18,13 +18,15 @@ import { ReferenceListSelect } from '../components/ReferenceListSelect';
 
 // One-time profile completion for a NORMAL_USER or EXECUTIVE before they can reach the
 // domain picker (see ProtectedRoute.tsx — a user missing required profile fields is routed
-// here, but only from the participation routes, not from their dashboard/Home). Country +
-// Company are captured together by picking an admin-managed OpCo; Working Domain and
-// Designation are free text. OpCo is mandatory for a NORMAL_USER but optional for an
+// here, but only from the participation routes, not from their dashboard/Home). The
+// NatCo is the network they assess, never where they work: vendors in several countries assess
+// one network, and asking for "country / company" split it into one result per country. OpCo is mandatory for a NORMAL_USER but optional for an
 // EXECUTIVE (MANAGEMENT_REVIEW2.md item 2) — an Executive can skip NatCo entirely.
 //
 // Now wrapped in PageShell (OVERVIEW.md item 5) — previously the only page with no shared
 // header/footer/nav at all.
+const networkLabel = (o: { name: string; country: string }) => (o.name.includes(o.country) ? o.name : `${o.name} (${o.country})`);
+
 export function ProfilePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -36,14 +38,18 @@ export function ProfilePage() {
     queryFn: () => opCoApi.list(user!.organizationId),
   });
 
+  // With a single network there is nothing to choose.
+  const onlyNetwork = opCosQuery.data?.length === 1 ? opCosQuery.data[0] : undefined;
+
   // Prefilled with whatever an Excel import already set (PROJECT_ADMIN_IMPORT_PLAN.md).
   const [opCoId, setOpCoId] = useState(user!.opCoId ?? '');
+  const [location, setLocation] = useState(user!.location ?? '');
   const [workingDomain, setWorkingDomain] = useState(user!.workingDomain ?? '');
   const [designation, setDesignation] = useState(user!.designation ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const updateProfile = useMutation({
-    mutationFn: () => authApi.updateProfile({ opCoId: opCoId || undefined, workingDomain, designation }),
+    mutationFn: () => authApi.updateProfile({ opCoId: onlyNetwork?.id ?? (opCoId || undefined), location: location || undefined, workingDomain, designation }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
       navigate('/domains', { replace: true });
@@ -67,30 +73,41 @@ export function ProfilePage() {
         </Typography>
         <Box component="form" onSubmit={handleSubmit}>
           <Stack spacing={2.5}>
-            <TextField
-              select
-              label={`Country / Company (OpCo)${isExecutive ? ' (optional)' : ''}`}
-              required={!isExecutive}
-              value={opCoId}
-              onChange={(e) => setOpCoId(e.target.value)}
-              fullWidth
-              helperText={
-                isExecutive
-                  ? "As an Executive, you can skip this if you're just answering for yourself."
-                  : opCosQuery.data?.length === 0
-                    ? 'No OpCos exist for your organization yet — ask your Admin to create one.'
-                    : undefined
-              }
-            >
-              <MenuItem value="">
-                <em>{opCosQuery.isLoading ? 'Loading…' : isExecutive ? 'Skip (no OpCo)' : 'Select your OpCo'}</em>
-              </MenuItem>
-              {opCosQuery.data?.map((opCo) => (
-                <MenuItem key={opCo.id} value={opCo.id}>
-                  {opCo.name} ({opCo.country})
+            {onlyNetwork ? (
+              <Alert severity="info" icon={false} sx={{ justifyContent: 'center', textAlign: 'center' }}>
+                You are assessing the network <strong>{networkLabel(onlyNetwork)}</strong>.
+              </Alert>
+            ) : (
+              <TextField
+                select
+                label={`Which network are you assessing?${isExecutive ? ' (optional)' : ''}`}
+                required={!isExecutive}
+                value={opCoId}
+                onChange={(e) => setOpCoId(e.target.value)}
+                fullWidth
+                helperText={
+                  opCosQuery.data?.length === 0
+                    ? 'No networks exist for your organization yet. Ask your Admin to create one.'
+                    : 'Not where you work: choose the network your answers are about.'
+                }
+              >
+                <MenuItem value="">
+                  <em>{opCosQuery.isLoading ? 'Loading…' : isExecutive ? 'Skip' : 'Select the network'}</em>
                 </MenuItem>
-              ))}
-            </TextField>
+                {opCosQuery.data?.map((opCo) => (
+                  <MenuItem key={opCo.id} value={opCo.id}>
+                    {networkLabel(opCo)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+            <ReferenceListSelect
+              category="COUNTRY"
+              label="Where do you work?"
+              value={location}
+              onChange={setLocation}
+              fullWidth
+            />
             <ReferenceListSelect
               category="WORKING_DOMAIN"
               required
@@ -110,7 +127,7 @@ export function ProfilePage() {
               type="submit"
               variant="contained"
               size="large"
-              disabled={updateProfile.isPending || (!isExecutive && !opCoId)}
+              disabled={updateProfile.isPending || (!isExecutive && !opCoId && !onlyNetwork)}
             >
               {updateProfile.isPending ? 'Saving…' : 'Continue'}
             </Button>

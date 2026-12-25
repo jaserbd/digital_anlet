@@ -325,14 +325,24 @@ describe('members without a NatCo (real DB)', () => {
     expect((await getCognitiveActivitySummary(scope, 'RAN_FM_GB1059A', { country: 'Elsewhere' })).sampleSize).toBe(0);
   });
 
-  it('hides the "no NatCo" row of an organization with several NatCos while nobody in it submitted', async () => {
+  it('hides the "no NatCo" row of an organization with several NatCos while nobody in it submitted, and NatCos without people', async () => {
     const summary = await getOpCoBenchmarkingSummary({ organizationId: multiOrgId, projectId: null }, 'RAN_FM_GB1059A');
-    expect(summary.rows.map((r) => r.opCoName)).toEqual(['__integration-test-multi-x__', '__integration-test-multi-y__']);
+    expect(summary.rows.map((r) => r.opCoName)).toEqual(['__integration-test-multi-x__']);
     expect(summary.rows.every((r) => r.opCoId != null)).toBe(true);
 
     const crossOrg = await getBenchmarkingSummary('RAN_FM_GB1059A');
     const orgRows = crossOrg.rows.filter((r) => r.organizationId === multiOrgId || r.organizationId === singleOrgId);
-    expect(orgRows).toHaveLength(3);
+    expect(orgRows).toHaveLength(2);
+
+    // Nobody assigned to a NatCo: they stay listed rather than leaving the table empty.
+    const empty = await prisma.organization.create({ data: { name: '__integration-test-benchmark-empty-natcos__' } });
+    await prisma.opCo.createMany({ data: ['p', 'q'].map((name) => ({ name, country: 'Emptyland', organizationId: empty.id })) });
+    const executive = await createUser(empty.id, 'empty-natcos-executive', 'EXECUTIVE');
+    const rows = (await getOpCoBenchmarkingSummary({ organizationId: empty.id, projectId: null }, 'RAN_FM_GB1059A')).rows;
+    await prisma.user.delete({ where: { id: executive } });
+    await prisma.opCo.deleteMany({ where: { organizationId: empty.id } });
+    await prisma.organization.delete({ where: { id: empty.id } });
+    expect(rows.map((r) => r.opCoName)).toEqual(['p', 'q']);
   });
 
   it('keeps the combined Core table paired after hiding rows', async () => {
@@ -340,6 +350,6 @@ describe('members without a NatCo (real DB)', () => {
       { groupCode: 'CORE', questionnaireCodes: ['CORE_FM_GB1059B', 'CORE_STABILITY_GB1059B'] },
       { organizationId: multiOrgId, projectId: null },
     );
-    expect(combined.rows.map((r) => r.opCoName)).toEqual(['__integration-test-multi-x__', '__integration-test-multi-y__']);
+    expect(combined.rows.map((r) => r.opCoName)).toEqual(['__integration-test-multi-x__']);
   });
 });

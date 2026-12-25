@@ -106,7 +106,7 @@ export async function getAuthenticatedUser(caller: RequestUser): Promise<Authent
     caller.membershipId
       ? prisma.membership.findUnique({
           where: { id: caller.membershipId },
-          select: { opCoId: true, workingDomain: true, designation: true },
+          select: { opCoId: true, location: true, workingDomain: true, designation: true },
         })
       : null,
     listUserContexts(caller.sub),
@@ -123,6 +123,7 @@ export async function getAuthenticatedUser(caller: RequestUser): Promise<Authent
     isAdmin: caller.isAdmin,
     contexts,
     opCoId: membership?.opCoId ?? null,
+    location: membership?.location ?? null,
     workingDomain: membership?.workingDomain ?? null,
     designation: membership?.designation ?? null,
     mustChangePassword: user.mustChangePassword,

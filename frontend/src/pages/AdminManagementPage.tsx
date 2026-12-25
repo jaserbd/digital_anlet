@@ -16,7 +16,6 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Paper from '@mui/material/Paper';
-import Switch from '@mui/material/Switch';
 import { organizationsApi } from '../api/organizationsApi';
 import { opCoApi } from '../api/opCoApi';
 import { usersApi } from '../api/usersApi';
@@ -30,6 +29,7 @@ import { SectionCard } from '../components/SectionCard';
 import { ManageUsersSection } from '../components/ManageUsersSection';
 import { ReferenceListSelect } from '../components/ReferenceListSelect';
 import { ManageReferenceListSection } from '../components/ManageReferenceListSection';
+import { ValuePilotSwitch } from '../components/ValuePilotSwitch';
 import { CollapsibleTable } from '../components/CollapsibleTable';
 import { ProjectsSection } from '../components/ProjectsSection';
 import { EmailDeliverySection } from '../components/EmailDeliverySection';
@@ -119,15 +119,6 @@ function ManageOrganizationsSection() {
     },
   });
 
-  const setValue = useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => organizationsApi.setValueEnabled(id, enabled),
-    onSuccess: () => {
-      setRowMessage(null);
-      return queryClient.invalidateQueries({ queryKey: ['organizations'] });
-    },
-    onError: (err, { id }) => setRowMessage({ id, text: err instanceof ApiError ? err.message : 'Failed to change the value pilot' }),
-  });
-
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
@@ -178,12 +169,7 @@ function ManageOrganizationsSection() {
                 <TableRow key={org.id}>
                   <TableCell>{org.name}</TableCell>
                   <TableCell align="center">
-                    <Switch
-                      checked={org.valueEnabled}
-                      disabled={setValue.isPending}
-                      onChange={(_e, enabled) => setValue.mutate({ id: org.id, enabled })}
-                      slotProps={{ input: { 'aria-label': `Value pilot for ${org.name}` } }}
-                    />
+                    <ValuePilotSwitch organization={org} />
                   </TableCell>
                   <TableCell>
                     <Button

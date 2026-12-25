@@ -15,7 +15,8 @@ function membership(organizationId: string, projectId: string | null, role: Role
     projectName: projectId,
     opCoId: null,
     opCoName: null,
-    workingDomain: null,
+    location: null,
+  workingDomain: null,
     designation: null,
     responseCount: 0,
   };

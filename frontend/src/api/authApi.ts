@@ -14,7 +14,7 @@ export const authApi = {
   // Switch the active working context (MULTI_ORG_PLAN.md): a membership id, or null for the
   // admin context.
   switchContext: (membershipId: string | null) => apiClient.post<void>('/auth/context', { membershipId }),
-  updateProfile: (input: { opCoId?: string; workingDomain: string; designation: string }) =>
+  updateProfile: (input: { opCoId?: string; location?: string; workingDomain: string; designation: string }) =>
     apiClient.put<void>('/auth/profile', input),
   changePassword: (input: ChangePasswordRequestDto) => apiClient.put<void>('/auth/change-password', input),
   forgotPassword: (input: ForgotPasswordRequestDto) => apiClient.post<void>('/auth/forgot-password', input),

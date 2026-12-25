@@ -12,6 +12,7 @@ import {
   MembershipHasResponsesError,
   MembershipNotFoundError,
   SuperAdminRequiredError,
+  OpCoNotInOrganizationError,
   OrganizationNotFoundError,
   OrganizationNotInProjectError,
   OtherOrganizationError,
@@ -232,6 +233,10 @@ function handleUserAdminErrors(err: unknown, res: Response): boolean {
     res.status(404).json({ error: 'Not found' });
     return true;
   }
+  if (err instanceof OpCoNotInOrganizationError) {
+    res.status(400).json({ error: 'This network does not belong to the organization' });
+    return true;
+  }
   if (err instanceof OrganizationNotFoundError) {
     res.status(400).json({ error: 'Organization not found' });
     return true;
@@ -265,8 +270,8 @@ const addMembershipSchema = z.object({
 // `organizationId` moves the membership (and its answers) to another organization —
 // Application Admins only (USERS_TABLE_PLAN.md).
 const updateMembershipSchema = z
-  .object({ role: membershipRoleSchema.optional(), organizationId: z.string().min(1).optional(), projectId: projectIdSchema })
-  .refine((v) => v.role !== undefined || v.organizationId !== undefined || v.projectId !== undefined);
+  .object({ role: membershipRoleSchema.optional(), organizationId: z.string().min(1).optional(), projectId: projectIdSchema, opCoId: z.string().min(1).optional() })
+  .refine((v) => v.role !== undefined || v.opCoId !== undefined || v.organizationId !== undefined || v.projectId !== undefined);
 
 export async function addMembershipHandler(req: Request, res: Response) {
   const userId = requireUserId(req, res);

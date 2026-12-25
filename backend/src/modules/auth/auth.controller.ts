@@ -8,6 +8,7 @@ import { AUTH_COOKIE_NAME } from '../../middleware/auth';
 import {
   DesignationNotInCatalogError,
   NoActiveMembershipError,
+  LocationNotInCatalogError,
   OpCoNotInOrganizationError,
   OpCoRequiredError,
   UserNotFoundError,
@@ -49,6 +50,7 @@ const updateProfileSchema = z.object({
   // Optional here regardless of role — updateOwnProfile enforces it's still required for a
   // NORMAL_USER (an Executive may skip it, MANAGEMENT_REVIEW2.md item 2).
   opCoId: z.string().min(1).optional(),
+  location: z.string().trim().min(1).max(100).optional(),
   workingDomain: z.string().trim().min(1).max(200),
   designation: z.string().trim().min(1).max(200),
 });
@@ -201,11 +203,15 @@ export async function updateProfileHandler(req: Request, res: Response) {
       return;
     }
     if (err instanceof OpCoNotInOrganizationError) {
-      res.status(400).json({ error: 'Selected OpCo does not belong to your organization' });
+      res.status(400).json({ error: 'This network does not belong to your organization' });
       return;
     }
     if (err instanceof OpCoRequiredError) {
-      res.status(400).json({ error: 'OpCo is required' });
+      res.status(400).json({ error: 'Choose the network you are assessing' });
+      return;
+    }
+    if (err instanceof LocationNotInCatalogError) {
+      res.status(400).json({ error: 'Your location must be selected from the list' });
       return;
     }
     if (err instanceof WorkingDomainNotInCatalogError) {

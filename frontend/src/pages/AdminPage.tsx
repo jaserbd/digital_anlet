@@ -3,9 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemText from '@mui/material/ListItemText';
+import Link from '@mui/material/Link';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { organizationsApi } from '../api/organizationsApi';
 import { insightsApi } from '../api/insightsApi';
@@ -17,6 +21,7 @@ import { questionnaireApi } from '../api/questionnaireApi';
 import { PageShell } from '../components/PageShell';
 import { MemberPicker, PageTabs } from '../components/PageTabs';
 import { useViewParam } from '../lib/useViewParam';
+import { ValuePilotSwitch } from '../components/ValuePilotSwitch';
 import { SectionCard } from '../components/SectionCard';
 import { ProjectDashboardSection } from '../components/ProjectDashboardSection';
 import { BenchmarkTable } from '../components/BenchmarkTable';
@@ -62,20 +67,37 @@ function OrganizationsSection() {
       {orgsQuery.isLoading ? (
         <InlineLoading />
       ) : (
-        <List disablePadding>
-          {orgsQuery.data?.map((org) => (
-            <ListItemButton
-              key={org.id}
-              onClick={() => navigate(`/admin/organizations/${org.id}`)}
-              sx={{ borderRadius: 1 }}
-            >
-              <ListItemText primary={org.name} sx={{ textAlign: 'center' }} />
-            </ListItemButton>
-          ))}
-          {orgsQuery.data?.length === 0 && (
-            <Typography color="text.secondary">No organizations yet.</Typography>
-          )}
-        </List>
+        <TableContainer>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell align="center">Organization</TableCell>
+                <TableCell align="center">Value (pilot)</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {orgsQuery.data?.map((org) => (
+                <TableRow key={org.id}>
+                  <TableCell align="center">
+                    <Link component="button" type="button" onClick={() => navigate(`/admin/organizations/${org.id}`)}>
+                      {org.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell align="center">
+                    <ValuePilotSwitch organization={org} />
+                  </TableCell>
+                </TableRow>
+              ))}
+              {orgsQuery.data?.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={2} align="center">
+                    No organizations yet.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
     </SectionCard>
   );

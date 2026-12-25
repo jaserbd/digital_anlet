@@ -20,6 +20,7 @@ export class MembershipNotFoundError extends Error {}
 export class OpCoNotInOrganizationError extends Error {}
 export class CannotModifyAdminError extends Error {}
 export class OpCoRequiredError extends Error {}
+export class LocationNotInCatalogError extends Error {}
 export class UserHasResponsesError extends Error {}
 export class MembershipHasResponsesError extends Error {}
 export class AlreadyMemberError extends Error {}
@@ -187,6 +188,7 @@ const USER_SELECT = {
       project: { select: { name: true } },
       opCoId: true,
       opCo: { select: { name: true } },
+      location: true,
       workingDomain: true,
       designation: true,
       _count: { select: { responses: { where: RESPONSE_WITH_DATA } } },
@@ -222,6 +224,7 @@ function toUserDto(user: UserRow): UserDto {
       role: m.role,
       opCoId: m.opCoId,
       opCoName: m.opCo?.name ?? null,
+      location: m.location,
       workingDomain: m.workingDomain,
       designation: m.designation,
       responseCount: m._count.responses,
@@ -410,7 +413,7 @@ export async function updateMembership(
   callerId: string,
   userId: string,
   membershipId: string,
-  input: { role?: MemberRole; organizationId?: string; projectId?: string | null },
+  input: { role?: MemberRole; organizationId?: string; projectId?: string | null; opCoId?: string },
 ): Promise<UserDto> {
   await assertCanManageMemberships(callerId, userId);
   await loadMembershipOfUser(userId, membershipId);
@@ -425,6 +428,11 @@ export async function updateMembership(
     if (await findMembership(userId, organizationId, projectId)) throw new AlreadyMemberError();
   }
   const orgChanging = organizationId !== membership.organizationId;
+  // Correcting the network someone assesses: their answers count for it from now on.
+  if (input.opCoId !== undefined) {
+    const opCo = await prisma.opCo.findUnique({ where: { id: input.opCoId }, select: { organizationId: true } });
+    if (opCo?.organizationId !== organizationId) throw new OpCoNotInOrganizationError();
+  }
   // Another organization means moving the person (one organization per user), which only works
   // for their only membership.
   if (orgChanging) {
@@ -444,7 +452,7 @@ export async function updateMembership(
       data: {
         ...(input.role ? { role: input.role } : {}),
         ...(moving ? { organizationId, projectId } : {}),
-        ...(orgChanging ? { opCoId: null } : {}),
+        ...(input.opCoId !== undefined ? { opCoId: input.opCoId } : orgChanging ? { opCoId: null } : {}),
       },
     });
     if (orgChanging) {
@@ -597,7 +605,7 @@ export async function deleteUser(callerId: string, userId: string): Promise<void
  */
 export async function updateOwnProfile(
   caller: RequestUser,
-  input: { opCoId?: string; workingDomain: string; designation: string },
+  input: { opCoId?: string; location?: string; workingDomain: string; designation: string },
 ): Promise<void> {
   if (!caller.membershipId) {
     throw new NoActiveMembershipError();
@@ -607,13 +615,19 @@ export async function updateOwnProfile(
     throw new UserNotFoundError();
   }
 
+  // With a single network there is nothing to choose, so nobody can pick their own country by mistake.
+  const networks = await prisma.opCo.findMany({ where: { organizationId: membership.organizationId }, select: { id: true }, take: 2 });
+  const opCoId = input.opCoId ?? (networks.length === 1 ? networks[0]!.id : undefined);
   if (input.opCoId) {
     const opCo = await prisma.opCo.findUnique({ where: { id: input.opCoId } });
     if (!opCo || opCo.organizationId !== membership.organizationId) {
       throw new OpCoNotInOrganizationError();
     }
-  } else if (membership.role === 'NORMAL_USER') {
+  } else if (!opCoId && membership.role === 'NORMAL_USER') {
     throw new OpCoRequiredError();
+  }
+  if (input.location && !(await referenceListEntryExists('COUNTRY', input.location))) {
+    throw new LocationNotInCatalogError();
   }
 
   // Working Domain/Designation must come from the Admin-managed global reference lists —
@@ -633,7 +647,8 @@ export async function updateOwnProfile(
   await prisma.membership.update({
     where: { id: membership.id },
     data: {
-      opCoId: input.opCoId ?? null,
+      opCoId: opCoId ?? null,
+      location: input.location ?? null,
       workingDomain: input.workingDomain,
       designation: input.designation,
     },

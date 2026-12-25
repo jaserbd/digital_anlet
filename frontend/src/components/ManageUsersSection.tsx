@@ -15,6 +15,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { usersApi } from '../api/usersApi';
+import { opCoApi } from '../api/opCoApi';
 import { ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_LABELS, assignableMembershipRoles } from '../lib/roles';
@@ -146,7 +147,25 @@ export function ManageUsersSection() {
       filterType: 'multiselect',
       render: (r) => (r.membership ? <RoleCell user={r.user} membership={r.membership} {...actions} /> : '—'),
     },
-    { key: 'natco', header: 'NatCo', getValue: (r) => r.membership?.opCoName ?? '—', filterType: 'multiselect' },
+    {
+      key: 'natco',
+      header: 'Network assessed',
+      getValue: (r) => r.membership?.opCoName ?? '—',
+      filterType: 'multiselect',
+      render: (r) =>
+        r.membership ? (
+          <>
+            <NetworkCell user={r.user} membership={r.membership} {...actions} />
+            {r.membership.location && (
+              <Typography variant="body2" color="text.secondary">
+                Works in {r.membership.location}
+              </Typography>
+            )}
+          </>
+        ) : (
+          '—'
+        ),
+    },
     {
       // Redeemed an emailed welcome / reset link (ONBOARDING_SECURITY_PLAN.md Phase 3).
       key: 'emailConfirmed',
@@ -266,11 +285,53 @@ function RoleCell({ user, membership, onSaved, onError }: { user: UserDto; membe
       value={membership.role}
       disabled={changeRole.isPending}
       onChange={(e) => changeRole.mutate(e.target.value as MembershipRole)}
-      sx={{ minWidth: 150 }}
+      sx={{ minWidth: 130 }}
     >
       {roles.map((r) => (
         <MenuItem key={r} value={r}>
           {ROLE_LABELS[r]}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+// Corrects which network (NatCo) someone's answers count for, e.g. when they chose the country they work in.
+function NetworkCell({ user, membership, onSaved, onError, onMessage }: { user: UserDto; membership: MembershipDto } & ActionProps) {
+  const { canManageMemberships } = usePermissions(user);
+  const networks = useQuery({
+    queryKey: ['opcos', membership.organizationId],
+    queryFn: () => opCoApi.list(membership.organizationId),
+  });
+  const change = useMutation({
+    mutationFn: (opCoId: string) => usersApi.updateMembership(user.id, membership.id, { opCoId }),
+    onSuccess: (_data, opCoId) => {
+      onMessage(`${user.email} now assesses ${networks.data?.find((n) => n.id === opCoId)?.name ?? 'the new network'}`);
+      // The averages of both networks change.
+      onSaved();
+    },
+    onError: onError('Failed to change the network'),
+  });
+  const options = networks.data ?? [];
+  const nothingToChoose = options.length === 0 || (options.length === 1 && options[0]!.id === membership.opCoId);
+  if (!canManageMemberships || membership.role === 'PROJECT_ADMIN' || nothingToChoose) return <>{membership.opCoName ?? '—'}</>;
+  return (
+    <TextField
+      select
+      size="small"
+      value={membership.opCoId ?? ''}
+      disabled={change.isPending}
+      onChange={(e) => {
+        const answers = membership.responseCount > 0 ? ` Their ${membership.responseCount} response(s) then count for it.` : '';
+        const name = options.find((n) => n.id === e.target.value)?.name;
+        if (window.confirm(`Change the network ${user.email} assesses to ${name}?${answers}`)) change.mutate(e.target.value);
+      }}
+      slotProps={{ htmlInput: { 'aria-label': `Network assessed by ${user.email}` } }}
+      sx={{ minWidth: 130 }}
+    >
+      {options.map((n) => (
+        <MenuItem key={n.id} value={n.id}>
+          {n.name}
         </MenuItem>
       ))}
     </TextField>
