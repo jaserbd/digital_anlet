@@ -16,11 +16,18 @@ export interface TextCorrection {
   find: string;
   replace: string;
   kind: CorrectionKind;
-  /** Questionnaire codes this applies to; omitted = every questionnaire. */
+  /** Questionnaire codes this applies to, later versions of them (same family) included;
+   * omitted = every questionnaire. */
   only?: string[];
 }
 
 const RAN_V3 = 'RAN_FM_GB1523A_V3';
+const FA_V1_1 = 'FIXED_ACCESS_FM_GB1523C_V1_1';
+const MW_V2_1_1 = 'TRANSPORT_MW_FM_GB1523D_V2_1_1';
+const OTN_V2_1_1 = 'TRANSPORT_OTN_FM_GB1523D_V2_1_1';
+const GB1525D_V2 = 'TRANSPORT_OTN_QUALITY_OPT_GB1525D_V2';
+const GB1502D_V1_1 = 'SERVICE_DELIVERY_PRIVATE_LINE_GB1502D_V1_1';
+const GB1504B_V3 = 'COMPLAINT_HANDLING_HBB_GB1504B_V3';
 const IP = 'IP_FM_GB1523E';
 const MW = 'TRANSPORT_MW_FM_GB1523D';
 const OTN = 'TRANSPORT_OTN_FM_GB1523D';
@@ -428,6 +435,23 @@ export const TEXT_CORRECTIONS: TextCorrection[] = [
   { find: 'The system evaluate and decide', replace: 'The system evaluates and decides', kind: 'grammar', only: [RAN_V3] },
   { find: 'intelligent models,but need', replace: 'intelligent models, but need', kind: 'spacing', only: [RAN_V3] },
   { find: 'Note: 2: The examples', replace: 'Note 2: The examples', kind: 'spacing', only: [RAN_V3] },
+  // --- New versions of 2026-12-25 (TMF_UPDATES_PLAN.md)
+  { find: 'implementation outcome?Note:', replace: 'implementation outcome?\n\nNote:', kind: 'spacing', only: [FA_V1_1] },
+  { find: 'the Microwave faults that on-site handling is necessary', replace: 'the Microwave faults for which on-site handling is necessary', kind: 'grammar', only: [MW_V2_1_1] },
+  { find: 'soltuion', replace: 'solution', kind: 'spelling', only: [OTN_V2_1_1] },
+  { find: 'both of possible', replace: 'both possible', kind: 'grammar', only: [OTN_V2_1_1] },
+  { find: 'decide both of optimal', replace: 'decide both the optimal', kind: 'grammar', only: [OTN_V2_1_1] },
+  { find: 'The system automatically analyze the impact', replace: 'The system automatically analyzes the impact', kind: 'grammar', only: [GB1525D_V2] },
+  { find: 'and associate and analyze quality issues', replace: 'and associates and analyzes quality issues', kind: 'grammar', only: [GB1525D_V2] },
+  { find: 'The system automatically isolate and analyze', replace: 'The system automatically isolates and analyzes', kind: 'grammar', only: [GB1525D_V2] },
+  { find: 'and accurately pinpoint the location', replace: 'and accurately pinpoints the location', kind: 'grammar', only: [GB1525D_V2] },
+  { find: 'on services(e.g.', replace: 'on services (e.g.', kind: 'spacing', only: [GB1525D_V2] },
+  { find: 'Problem isolation, and root cause', replace: 'Problem isolation and root cause', kind: 'grammar', only: [GB1525D_V2] },
+  { find: 'C)The', replace: 'C) The', kind: 'spacing', only: [GB1525D_V2] },
+  { find: 'and identify related issues.', replace: 'and identify related issues?', kind: 'spacing', only: [GB1502D_V1_1] },
+  { find: 'Private line.Built', replace: 'Private line. Built', kind: 'spacing', only: [GB1502D_V1_1] },
+  { find: 'Private Line.Powered', replace: 'Private Line. Powered', kind: 'spacing', only: [GB1502D_V1_1] },
+  { find: '? Note: ', replace: '?\n\nNote: ', kind: 'spacing', only: [GB1504B_V3] },
 ];
 
 // Generic spacing clean-up, applied before the list above: collapses repeated spaces inside a
@@ -446,10 +470,10 @@ export function normalizeSpacing(text: string): string {
     .replace(/^ \(/gm, '(');
 }
 
-export function correctText(text: string, code: string, matches?: Map<TextCorrection, number>): string {
+export function correctText(text: string, codes: string[], matches?: Map<TextCorrection, number>): string {
   let result = normalizeSpacing(text);
   for (const c of TEXT_CORRECTIONS) {
-    if (c.only && !c.only.includes(code)) continue;
+    if (c.only && !c.only.some((code) => codes.includes(code))) continue;
     const parts = result.split(c.find);
     if (parts.length > 1) {
       matches?.set(c, (matches.get(c) ?? 0) + parts.length - 1);
@@ -467,7 +491,8 @@ export function applyTextCorrections(
   parsed: ParsedQuestionnaire,
   matches?: Map<TextCorrection, number>,
 ): ParsedQuestionnaire {
-  const fix = (t: string) => correctText(t, parsed.code, matches);
+  const codes = [parsed.code, parsed.family ?? parsed.code];
+  const fix = (t: string) => correctText(t, codes, matches);
   const fixNullable = (t: string | null) => (t == null ? t : fix(t));
   const fixOptions = <T extends Partial<Record<string, string>>>(o: T): T =>
     Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v == null ? v : fix(v)])) as T;

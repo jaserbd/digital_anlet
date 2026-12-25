@@ -26,7 +26,7 @@ visible and labelled; scores of different versions are never mixed or converted.
 
 ## Adding a new version
 
-1. Write a parser returning a **new** `code`, the existing questionnaire's `family`, the next
+1. Add a config to `parseUpdatedQuestionnaires.ts` (or write a parser) returning a **new** `code`, the existing questionnaire's `family`, the next
    `version`, `sourceVersion`, and `previousSortOrder` where questions match.
 2. Add it to `seed.ts` and `textCorrections.test.ts`, with a golden-master test.
 3. Deploy, then run `npm run db:seed:questionnaires`. No project changes until an Admin moves it.
@@ -36,5 +36,6 @@ Core update also needs the group, `getCoreDomainSummary` and the combined benchm
 
 ## Status
 
-- Done: version support; RAN Fault Management v3.0.1 (GB1523A) as the first second version.
+- Done: version support; second versions of RAN FM, Fixed Access FM, Microwave FM, OTN FM, OTN Quality
+  Optimization, Private Line Service Delivery and Home Broadband Complaint Handling.
 - Next: the other updates in `TMF_UPDATES_PLAN.md`, including which "(R)" tags to drop.

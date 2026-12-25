@@ -1,7 +1,7 @@
 # TM Forum questionnaire updates
 
 Baseline from the first library check on **2026-12-25** (TM Forum wiki, ANP space, "ANL Questionnaire
-Library"). New files: `tmf_updates/2026-12-25/` (23 files). Nothing in the app has changed yet.
+Library"). New files: `tmf_updates/2026-12-25/` (23 files). What is done is listed under "Status in the app".
 
 ## Where to check
 
@@ -43,9 +43,25 @@ progress, sub-scenario weights still "TBD".
 
 Planned or in progress at TM Forum, no file yet: GB1502E, GB1521D, GB1522D, GB1523F, GB1526D, IP FM v2.1.0.
 
+## Status in the app
+
+Added as second versions (existing projects stay on the old one until an Admin moves them):
+
+- RAN FM v3.0.1 (`parseRanFmV3Xlsx.ts`)
+- Fixed Access FM v1.1.0, Microwave FM v2.1.1, OTN FM v2.1.1, OTN Quality Optimization v2.0.0,
+  Private Line Service Delivery v1.1.0, Home Broadband Complaint Handling v3.0.0
+  (`parseUpdatedQuestionnaires.ts`). All Beta, so the new versions of the last three lose "(R)" and
+  become part of new projects by default.
+
+Still open: GB1503A (2 KEIs), GB1503D (replaces GB1503H, plus an OTN questionnaire), GB1525E ("Other"
+sub-scenario), the wording updates, the four new questionnaires, "(R)" on unchanged ones that are
+approved Beta or GA, and the recurring check.
+
 ## Parser notes
 
 - RAN v3.0.1: done, `parseRanFmV3Xlsx.ts` (QUESTIONNAIRE_VERSIONS_PLAN.md).
-- New layouts, parser config needed: GB1502D, GB1503A, GB1503D, GB1504B, GB1525D, GB1523C, GB1523D.
+- New layouts, parser config still needed: GB1503A, GB1503D.
+- GB1502D v1.1.0 has no leading scenario column and numbers its sub-scenarios in another order than
+  its answer columns.
 - The seed updates questions by position and never removes any, so structural versions must not be
   seeded over a questionnaire that has answers.

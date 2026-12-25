@@ -213,16 +213,28 @@ export function QuestionnairePage() {
       });
   }, [questionnaireQuery.data, comments]);
 
-  if (questionnaireQuery.isLoading || responseQuery.isLoading || !hydrated) {
-    return <PageLoading />;
+  // Errors first: a refused response never hydrates, so waiting for that would load forever.
+  const loadError = questionnaireQuery.error ?? responseQuery.error;
+  if (loadError) {
+    return (
+      <PageShell title={questionnaireQuery.data?.name ?? 'Assessment'} maxWidth={800}>
+        <Alert
+          severity="info"
+          action={
+            <Button color="inherit" size="small" onClick={() => navigate('/domains')}>
+              All assessments
+            </Button>
+          }
+        >
+          {loadError instanceof ApiError && loadError.status < 500
+            ? `${loadError.message}.`
+            : 'Something went wrong loading the questionnaire.'}
+        </Alert>
+      </PageShell>
+    );
   }
-  if (
-    questionnaireQuery.isError ||
-    responseQuery.isError ||
-    !questionnaireQuery.data ||
-    !responseQuery.data
-  ) {
-    return <p>Something went wrong loading the questionnaire.</p>;
+  if (!questionnaireQuery.data || !responseQuery.data || !hydrated) {
+    return <PageLoading />;
   }
 
   const questionnaire = questionnaireQuery.data;

@@ -45,6 +45,8 @@ type Guideline =
 
 export interface ReviewQuestionnaireConfig {
   code: string;
+  /** TM Forum's version, shown once a newer one exists (QUESTIONNAIRE_VERSIONS_PLAN.md). */
+  sourceVersion?: string;
   name: string;
   networkType: string;
   hvsCategory: string;
@@ -229,6 +231,7 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
   },
   {
     code: 'TRANSPORT_OTN_QUALITY_OPT_GB1525D',
+    sourceVersion: '1.0.0',
     name: 'Transport (OTN) Network Quality Optimization',
     networkType: 'Transport',
     hvsCategory: 'Quality Optimization',
@@ -345,6 +348,7 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
 export const SERVICE_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = [
   {
     code: 'SERVICE_DELIVERY_PRIVATE_LINE_GB1502D',
+    sourceVersion: '1.0.0',
     name: 'Private Line Service Delivery',
     networkType: 'Private Line',
     hvsCategory: 'Service Delivery',
@@ -459,6 +463,7 @@ export const SERVICE_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
   },
   {
     code: 'COMPLAINT_HANDLING_HBB_GB1504B',
+    sourceVersion: '2.0.0',
     name: 'Home Broadband Complaint Handling',
     networkType: 'Home Broadband',
     hvsCategory: 'Complaint Handling',
@@ -529,6 +534,7 @@ export function parseReviewQuestionnaire(config: ReviewQuestionnaireConfig): Par
 
   return {
     code: config.code,
+    sourceVersion: config.sourceVersion,
     name: config.name,
     networkType: config.networkType,
     hvsCategory: config.hvsCategory,

@@ -7,6 +7,7 @@ import { parseIpFmXlsx } from './parseIpFmXlsx';
 import { parseTransportMicrowaveXlsx, parseTransportOtnXlsx } from './parseTransportXlsx';
 import { parseFixedAccessXlsx } from './parseFixedAccessXlsx';
 import { parseReviewQuestionnaires } from './parseReviewQuestionnaires';
+import { parseUpdatedQuestionnaires } from './parseUpdatedQuestionnaires';
 import { TEXT_CORRECTIONS, applyTextCorrections, normalizeSpacing, type TextCorrection } from './textCorrections';
 
 const parsedAll: ParsedQuestionnaire[] = [
@@ -19,6 +20,7 @@ const parsedAll: ParsedQuestionnaire[] = [
   parseTransportOtnXlsx(),
   parseFixedAccessXlsx(),
   ...parseReviewQuestionnaires(),
+  ...parseUpdatedQuestionnaires(),
 ];
 
 function allText(q: ParsedQuestionnaire): string {

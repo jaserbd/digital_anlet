@@ -97,6 +97,7 @@ export function parseTransportMicrowaveXlsx(xlsxPath?: string): ParsedQuestionna
 
   return {
     code: 'TRANSPORT_MW_FM_GB1523D',
+    sourceVersion: '2.1.0',
     name: 'Transport Microwave Fault Management',
     networkType: 'Transport',
     hvsCategory: 'Fault Management',
@@ -158,6 +159,7 @@ export function parseTransportOtnXlsx(xlsxPath?: string): ParsedQuestionnaire {
 
   return {
     code: 'TRANSPORT_OTN_FM_GB1523D',
+    sourceVersion: '2.1.0',
     name: 'Transport OTN Fault Management',
     networkType: 'Transport',
     hvsCategory: 'Fault Management',

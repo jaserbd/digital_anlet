@@ -78,6 +78,7 @@ export function parseFixedAccessXlsx(xlsxPath?: string): ParsedQuestionnaire {
 
   return {
     code: 'FIXED_ACCESS_FM_GB1523C',
+    sourceVersion: '1.0.0',
     name: 'Fixed Access Network Fault Management',
     networkType: 'Fixed Access',
     hvsCategory: 'Fault Management',

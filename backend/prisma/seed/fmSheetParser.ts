@@ -56,6 +56,9 @@ export interface FmSheetLayout {
    * question's text or its Service Capability — a guard against the row offset drifting in a
    * revised file. Several columns help where a source re-words one of them. */
   scoringTextCheckColumn?: number | number[];
+  /** Added to the fixed B-I question columns: -1 where the sheet lacks the leading scenario
+   * column (GB1502D v1.1.0). The Scoring sheet's columns are unaffected. */
+  questionColumnShift?: number;
   /** 0-based columns for the standards-compliance flag and source text, if present. */
   complianceColumn: number | null;
   standardSourceColumn: number | null;
@@ -158,6 +161,7 @@ export function readFmSheets(workbook: XLSX.WorkBook, layout: FmSheetLayout): Fm
     });
   });
 
+  const shift = layout.questionColumnShift ?? 0;
   const questions: FmSheetData['questions'] = [];
   const [firstRow, lastRow] = layout.questionRows;
   let lastCognitiveActivity = '';
@@ -167,14 +171,14 @@ export function readFmSheets(workbook: XLSX.WorkBook, layout: FmSheetLayout): Fm
 
     // Cognitive activity is only set on the first row of each IAADE group (merged cells).
     // Capitalized: one source types "analysis" on a continuation row of "Analysis".
-    const ownActivity = cellText(qRow[COGNITIVE_ACTIVITY_COLUMN]);
+    const ownActivity = cellText(qRow[COGNITIVE_ACTIVITY_COLUMN + shift]);
     const cognitiveActivity = ownActivity
       ? ownActivity.charAt(0).toUpperCase() + ownActivity.slice(1)
       : lastCognitiveActivity;
     lastCognitiveActivity = cognitiveActivity;
 
     const optionText = optionMap(
-      OPTION_TEXT_COLUMNS.map((c) => withoutOptionLetter(cellText(qRow[c]))) as [
+      OPTION_TEXT_COLUMNS.map((c) => withoutOptionLetter(cellText(qRow[c + shift]))) as [
         string,
         string,
         string,
@@ -194,9 +198,9 @@ export function readFmSheets(workbook: XLSX.WorkBook, layout: FmSheetLayout): Fm
       ],
     );
 
-    const serviceCapability = cellText(qRow[SERVICE_CAPABILITY_COLUMN]);
-    const questionText = cellText(qRow[QUESTION_TEXT_COLUMN]);
-    const weight = parseWeight(qRow[WEIGHT_COLUMN]);
+    const serviceCapability = cellText(qRow[SERVICE_CAPABILITY_COLUMN + shift]);
+    const questionText = cellText(qRow[QUESTION_TEXT_COLUMN + shift]);
+    const weight = parseWeight(qRow[WEIGHT_COLUMN + shift]);
     if (!serviceCapability || !questionText || weight == null) {
       throw new Error(
         `${layout.fileLabel}: question row ${row + 1} is missing capability, text or weight`,
