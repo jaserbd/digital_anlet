@@ -29,5 +29,16 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // Plain Node script, outside the TypeScript workspaces.
+    files: ['docs/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly' } },
+  },
+  {
+    // Snippets run in a browser tab by /tmf-check: they end in the expression they return.
+    files: ['tmf_updates/check/*.js'],
+    languageOptions: { globals: { fetch: 'readonly', DOMParser: 'readonly' } },
+    rules: { '@typescript-eslint/no-unused-expressions': 'off' },
+  },
   eslintConfigPrettier,
 );
