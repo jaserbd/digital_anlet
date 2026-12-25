@@ -1,8 +1,8 @@
-// Questionnaires still "In Review" in TM Forum's library carry "(R)" (REVIEW_QUESTIONNAIRES_PLAN.md).
+// Questionnaires TM Forum still rates Alpha carry "(R)" (backend prisma/seed/maturity.ts).
 // Their stored names already end in " (R)" (seed.ts); these helpers tag labels built from other
 // fields, such as the HVS category.
 export const IN_REVIEW_TAG = '(R)';
-export const IN_REVIEW_TOOLTIP = 'In review at TM Forum — the questionnaire content may still change';
+export const IN_REVIEW_TOOLTIP = 'Early (Alpha) version at TM Forum — the questionnaire content may still change';
 
 export function withReviewTag(label: string, inReview: boolean): string {
   return inReview && !label.endsWith(IN_REVIEW_TAG) ? `${label} ${IN_REVIEW_TAG}` : label;

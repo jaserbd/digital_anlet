@@ -106,7 +106,7 @@ export async function buildProjectTemplate(lists: TemplateLists, questionnaires:
     ['   Organizations are created when they do not exist yet; an organization can be in several projects.'],
     ['2. Questionnaires (optional): one assessment per row, picked from the drop-down — only these are available'],
     ['   to the project\'s members. Leave it empty for all released assessments (or, for an existing project, to keep its'],
-    ['   selection). Assessments marked (R) are still in review at TM Forum and are only included when listed here.'],
+    ['   selection). Assessments marked (R) are still an early (Alpha) version at TM Forum and are only included when listed here.'],
     ['3. NatCos (optional): the organization\'s NatCos (OpCos) with their country — leave empty if it has none.'],
     ['4. Members: one row per person — organization, email and role (Project Admin, Executive or Normal User).'],
     ['   Project Admins are the Detecon consultants of the whole project: leave their organization empty. New ones'],

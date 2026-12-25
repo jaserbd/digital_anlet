@@ -300,6 +300,29 @@ describe('project-level Project Admins (real DB)', () => {
     expect(again.project.questionnaireCodes).toEqual(result.project.questionnaireCodes);
   });
 
+  it('matches questionnaire names with or without the "(R)" tag, also one that has since been dropped', async () => {
+    const result = await importProject(
+      {
+        projectName: `${PREFIX}-tag-import__`,
+        organizations: [],
+        natCos: [],
+        members: [],
+        questionnaires: ['RAN Network Quality Optimization (R)', 'RAN Routine Maintenance'],
+      },
+      adminId,
+    );
+    expect(result.rows.filter((r) => r.status === 'error')).toEqual([]);
+    const project = await prisma.project.findFirstOrThrow({
+      where: { name: `${PREFIX}-tag-import__` },
+      select: { questionnaires: { select: { questionnaire: { select: { code: true } } } } },
+    });
+    expect(project.questionnaires.map((q) => q.questionnaire.code).sort()).toEqual([
+      'RAN_QUALITY_OPT_GB1525A',
+      'RAN_ROUTINE_MAINT_GB1528A',
+    ]);
+  });
+
+
   it('rejects an invalid questionnaire selection', async () => {
     for (const codes of [[CORE_FM], [], ['NOT_A_CODE']]) {
       await expect(updateProject(projectBId, { questionnaireCodes: codes })).rejects.toBeInstanceOf(

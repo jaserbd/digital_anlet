@@ -5,7 +5,7 @@
 // - NEW_QUESTIONNAIRES: assessments the app didn't have.
 // Dev/seed-time script only — see parseRanFmXlsx.ts's header comment.
 //
-// The "(R)" tag follows TM Forum's maturity: Alpha has it, Beta and GA don't.
+// The "(R)" tag follows TM Forum's maturity (maturity.ts): Alpha has it, Beta and GA don't.
 //
 // Source notes (criteria come from the Scoring sheet and the general scoring rule applies, as ever):
 // - GB1502D: no leading scenario column; the Guideline numbers the two sub-scenarios in the
@@ -27,6 +27,7 @@ import { extractNumberedSubScenarioLines, readFmSheets, readKeis, type FmSheetLa
 import { readStandardGuideline } from './standardGuideline';
 import { joinColumnText, readSheetRows, repoRootXlsxPath, toSubScenarioCode } from './xlsxParseUtils';
 import { readWorkbook } from './readWorkbook';
+import { isAlphaMaturity } from './maturity';
 import { PRIVATE_LINE_ASSURANCE_FILE, UPDATES_DIR } from './parseReviewQuestionnaires';
 
 export { UPDATES_DIR };
@@ -35,8 +36,6 @@ export interface UpdatedQuestionnaireConfig {
   code: string;
   /** New versions: code of the first version, which names the family. */
   family?: string;
-  /** Maturity Alpha at TM Forum: tagged "(R)", opt-in per project. */
-  inReview?: boolean;
   sourceVersion: string;
   name: string;
   networkType: string;
@@ -298,7 +297,6 @@ export const NEW_QUESTIONNAIRES: UpdatedQuestionnaireConfig[] = [
   {
     code: 'SERVICE_DELIVERY_INDIVIDUAL_GB1502A',
     sourceVersion: '1.0.0',
-    inReview: true,
     name: 'Individual Services Service Delivery',
     networkType: 'Individual Services',
     hvsCategory: 'Service Delivery',
@@ -322,7 +320,6 @@ export const NEW_QUESTIONNAIRES: UpdatedQuestionnaireConfig[] = [
   {
     code: 'SERVICE_DELIVERY_HBB_GB1502B',
     sourceVersion: '1.0.0',
-    inReview: true,
     name: 'Home Broadband Service Delivery',
     networkType: 'Home Broadband',
     hvsCategory: 'Service Delivery',
@@ -350,7 +347,6 @@ export const NEW_QUESTIONNAIRES: UpdatedQuestionnaireConfig[] = [
   {
     code: 'PROBLEM_MGMT_HBB_GB1505B',
     sourceVersion: '1.0.0',
-    inReview: true,
     name: 'Home Broadband Problem Management',
     networkType: 'Home Broadband',
     hvsCategory: 'Problem Management',
@@ -375,7 +371,6 @@ export const NEW_QUESTIONNAIRES: UpdatedQuestionnaireConfig[] = [
   {
     code: 'TRANSPORT_CHANGE_MGMT_GB1524D',
     sourceVersion: '1.1.0',
-    inReview: true,
     name: 'Transport Network Change Management',
     networkType: 'Transport',
     hvsCategory: 'Change Management',
@@ -452,7 +447,7 @@ export function parseUpdatedQuestionnaire(config: UpdatedQuestionnaireConfig): P
     code: config.code,
     ...(config.family ? { family: config.family, version: 2 } : {}),
     sourceVersion: config.sourceVersion,
-    inReview: config.inReview ?? false,
+    inReview: isAlphaMaturity(workbook, fileLabel),
     name: config.name,
     networkType: config.networkType,
     hvsCategory: config.hvsCategory,

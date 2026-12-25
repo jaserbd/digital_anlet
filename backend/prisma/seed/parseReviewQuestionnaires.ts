@@ -1,10 +1,10 @@
-// Parses the TM Forum questionnaires still "In Review" (REVIEW_QUESTIONNAIRES_PLAN.md) out of
+// Parses the questionnaires added from TM Forum's "In Review" library (REVIEW_QUESTIONNAIRES_PLAN.md) out of
 // review_questionnaires/*.xlsx. One-time, dev/seed-time script only — see parseRanFmXlsx.ts's
 // header comment for why xlsx/SheetJS's advisories are acceptable here.
 //
 // Every file shares the Fault Management layout fmSheetParser.ts already reads, so each entry
 // below is configuration only: sheet names, row/column offsets, KEI block, guideline source.
-// Seeded with inReview=true, i.e. named "… (R)" and opt-in per project.
+// The "(R)" tag (opt-in per project) follows each file's own maturity, see maturity.ts.
 //
 // Known source defects, deliberately NOT replicated — scoring.ts's general rule (weighted
 // average of compensated scores; compensate a question at its own top score to the average of
@@ -33,6 +33,7 @@ import {
 import { readStandardGuideline } from './standardGuideline';
 import { joinColumnText, readSheetRows, repoRootXlsxPath } from './xlsxParseUtils';
 import { readWorkbook } from './readWorkbook';
+import { isAlphaMaturity } from './maturity';
 
 export const REVIEW_QUESTIONNAIRE_DIR = 'review_questionnaires';
 export const UPDATES_DIR = 'tmf_updates/2026-12-25';
@@ -562,7 +563,7 @@ export function parseReviewQuestionnaire(config: ReviewQuestionnaireConfig): Par
     networkType: config.networkType,
     hvsCategory: config.hvsCategory,
     hasE2ECheck: config.hasE2ECheck,
-    inReview: true,
+    inReview: isAlphaMaturity(workbook, fileLabel),
     guidelineText,
     subScenarios: config.singleAnswer
       ? [{ code: 'OVERALL', name: 'Overall', description: '', category: null, faultDistributionWeight: 1, sortOrder: 0 }]

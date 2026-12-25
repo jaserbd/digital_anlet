@@ -102,7 +102,7 @@ async function resolveQuestionnaireSelection(codes: string[]): Promise<string[]>
 
 // The default for a new project: every active questionnaire except those still in review at
 // TM Forum, which Admins enable per project (REVIEW_QUESTIONNAIRES_PLAN.md).
-// "IP Change Management" matches the stored "IP Change Management (R)" too (seed.ts tags names).
+// Names match with or without " (R)" (seed.ts tags names).
 function withoutReviewTag(name: string): string {
   return name.replace(/\s*\(R\)$/, '');
 }
@@ -112,7 +112,8 @@ function withoutReviewTag(name: string): string {
 function matchQuestionnaire<
   T extends { id: string; code: string; name: string; family: string; version: number; sourceVersion: string | null },
 >(raw: string, all: T[], currentIds: Set<string>): T[] {
-  const key = normalize(raw);
+  // Without the tag: a sheet filled in earlier may still carry one the questionnaire has lost.
+  const key = normalize(withoutReviewTag(raw.trim()));
   const names = (name: string) => [name, withoutReviewTag(name)];
   const exact = all.filter((q) => [q.code, ...names(versionedName(q, 2))].some((v) => normalize(v) === key));
   if (exact.length > 0) return exact;

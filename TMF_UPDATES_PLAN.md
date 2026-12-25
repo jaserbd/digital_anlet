@@ -64,8 +64,13 @@ New (`NEW_QUESTIONNAIRES` in `parseUpdatedQuestionnaires.ts`): GB1502A, GB1502B,
 (Alpha: "(R)", opt-in per project) and OTN Private Line Service Assurance from GB1503D (Beta: default
 for new projects).
 
-Still open: "(R)" on the ones updated in place or unchanged that are approved Beta or GA, and the
-recurring check. Waiting for TM Forum: GB1504E (weights TBD), Core FM v2.3.0 (draft).
+"(R)" now follows the maturity on each file's title page (`maturity.ts`): only Alpha keeps it
+(GB1522B, GB1528A, GB1529 and the Alpha ones above; also the old v1.0.0 of GB1502D and GB1525D).
+
+Recurring check: `/tmf-check`, compared with `tmf_updates/check/`. TM Forum's version table leaves out
+GB1528A, so the check also searches for new Excel files.
+
+Waiting for TM Forum: GB1504E (weights TBD), Core FM v2.3.0 (draft).
 
 Source oddities left as they are: GB1503A's Closed-loop Success Rate has no option for 60-70%, and
 its recovery-time formula multiplies an average by 100; GB1502A Q2 option B repeats Q1's confirmation

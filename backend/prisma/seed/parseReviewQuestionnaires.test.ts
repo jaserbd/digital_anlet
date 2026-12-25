@@ -68,11 +68,22 @@ describe('parseReviewQuestionnaires (REVIEW_QUESTIONNAIRES_PLAN.md)', () => {
     expect(REVIEW_QUESTIONNAIRES.map((c) => c.code).sort()).toEqual(STRUCTURE.map((s) => s[0]).sort());
   });
 
+  it('tags only the ones TM Forum still rates Alpha', () => {
+    const tagged = Object.values(parsed).filter((p) => p.inReview).map((p) => p.code);
+    expect(tagged.sort()).toEqual([
+      'CORE_DEPLOYMENT_GB1522B',
+      'PROACTIVE_SECURITY_GB1529',
+      'RAN_ROUTINE_MAINT_GB1528A',
+      'SERVICE_DELIVERY_PRIVATE_LINE_GB1502D', // v1.0.0; its v1.1.0 is Beta
+      'TRANSPORT_OTN_QUALITY_OPT_GB1525D', // v1.0.0; its v2.0.0 is Beta
+    ]);
+  });
+
   describe.each(STRUCTURE)('%s', (code, networkType, hvsCategory, hasE2ECheck, questionCount, subScenarios, keiCount) => {
     const p = parsed[code]!;
 
-    it('is tagged in review and placed under its Domain / HVS', () => {
-      expect(p).toMatchObject({ code, networkType, hvsCategory, hasE2ECheck, inReview: true });
+    it('is placed under its Domain / HVS', () => {
+      expect(p).toMatchObject({ code, networkType, hvsCategory, hasE2ECheck });
     });
 
     it('has question weights summing to 1, Intent excluded from E2E', () => {

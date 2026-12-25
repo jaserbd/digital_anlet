@@ -16,7 +16,7 @@ export function ProjectQuestionnairesSection() {
     <SectionCard title="Questionnaires">
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         The assessments members of project <strong>{selection?.projectName ?? '…'}</strong> can answer, in every
-        organization of the project. Assessments marked (R) are still in review at TM Forum. Deselecting one stops new
+        organization of the project. Assessments marked (R) are still an early (Alpha) version at TM Forum. Deselecting one stops new
         responses; answers already given and their results stay available, and selecting it again brings it back.
       </Typography>
       {selection ? (

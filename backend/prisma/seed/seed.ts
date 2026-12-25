@@ -325,7 +325,7 @@ async function main() {
   await seedQuestionnaire(parseTransportMicrowaveXlsx());
   await seedQuestionnaire(parseTransportOtnXlsx());
   await seedQuestionnaire(parseFixedAccessXlsx());
-  // In review at TM Forum: tagged "(R)", opt-in per project (REVIEW_QUESTIONNAIRES_PLAN.md).
+  // Added from TM Forum's review library; those still Alpha are tagged "(R)" (maturity.ts).
   for (const parsed of parseReviewQuestionnaires()) {
     await seedQuestionnaire(parsed);
   }

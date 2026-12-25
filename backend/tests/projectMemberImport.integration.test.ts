@@ -237,28 +237,28 @@ describe('Application Admin project import with profile columns (real DB)', () =
 describe('Project Admin questionnaire selection over HTTP (real DB)', () => {
   const RAN = 'RAN_FM_GB1059A';
   const IP = 'IP_FM_GB1523E';
-  const RAN_QO_REVIEW = 'RAN_QUALITY_OPT_GB1525A';
+  const IN_REVIEW = 'RAN_ROUTINE_MAINT_GB1528A';
 
   it('lists every questionnaire, in-review ones included, with the project selection', async () => {
     const { status, json } = await api('GET', '/project-members/questionnaires', asProjectAdmin);
     expect(status).toBe(200);
     const codes = json.entries.flatMap((e: { questionnaireCodes: string[] }) => e.questionnaireCodes);
-    expect(codes).toContain(RAN_QO_REVIEW);
+    expect(codes).toContain(IN_REVIEW);
     expect(json.questionnaireCodes).toContain('RAN_FM_GB1523A_V3'); // the newest version
     expect(codes).toContain(RAN); // the earlier one stays selectable
     // Other clients' results are none of a Project Admin's business.
     expect(json.entries.every((e: { submittedCount: number | null }) => e.submittedCount === null)).toBe(true);
-    expect(json.questionnaireCodes).not.toContain(RAN_QO_REVIEW); // a new project starts without (R)
+    expect(json.questionnaireCodes).not.toContain(IN_REVIEW); // a new project starts without (R)
   });
 
   it('changes the selection, which the project members then see', async () => {
     const { status, json } = await api('PUT', '/project-members/questionnaires', asProjectAdmin, {
-      questionnaireCodes: [RAN, RAN_QO_REVIEW],
+      questionnaireCodes: [RAN, IN_REVIEW],
     });
     expect(status).toBe(200);
-    expect(json.questionnaireCodes).toEqual([RAN, RAN_QO_REVIEW].sort());
+    expect(json.questionnaireCodes).toEqual([RAN, IN_REVIEW].sort());
     const visible = await api('GET', '/questionnaires', asExecutive);
-    expect(visible.json.map((q: { code: string }) => q.code).sort()).toEqual([RAN, RAN_QO_REVIEW].sort());
+    expect(visible.json.map((q: { code: string }) => q.code).sort()).toEqual([RAN, IN_REVIEW].sort());
   });
 
   it('refuses an empty selection or half of an HVS group, and non-Project-Admins', async () => {
