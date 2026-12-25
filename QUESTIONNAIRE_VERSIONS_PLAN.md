@@ -38,4 +38,8 @@ Core update also needs the group, `getCoreDomainSummary` and the combined benchm
 
 - Done: version support; second versions of RAN FM, Fixed Access FM, Microwave FM, OTN FM, OTN Quality
   Optimization, Private Line Service Delivery and Home Broadband Complaint Handling.
-- Next: the other updates in `TMF_UPDATES_PLAN.md`, including which "(R)" tags to drop.
+- Done: the other updates in `TMF_UPDATES_PLAN.md`; "(R)" follows TM Forum's maturity.
+- Deployed to `anlet-504115` on 2026-12-25 as revision `anlet-00031-6vc`, after on-demand Cloud SQL backup
+  `1798206927271` (rollback: revision `anlet-00030-b7l`; the added columns don't affect it).
+  `npm run db:seed:questionnaires` on production: 40 questionnaires, 9 of them "(R)"; answers, results and
+  project selections unchanged, existing questions kept their ids, weights and criteria.
