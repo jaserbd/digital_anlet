@@ -28,6 +28,11 @@ const OTN_V2_1_1 = 'TRANSPORT_OTN_FM_GB1523D_V2_1_1';
 const GB1525D_V2 = 'TRANSPORT_OTN_QUALITY_OPT_GB1525D_V2';
 const GB1502D_V1_1 = 'SERVICE_DELIVERY_PRIVATE_LINE_GB1502D_V1_1';
 const GB1504B_V3 = 'COMPLAINT_HANDLING_HBB_GB1504B_V3';
+const OTN_PL = 'SERVICE_ASSURANCE_OTN_PRIVATE_LINE_GB1503D';
+const GB1502A = 'SERVICE_DELIVERY_INDIVIDUAL_GB1502A';
+const GB1502B = 'SERVICE_DELIVERY_HBB_GB1502B';
+const GB1505B = 'PROBLEM_MGMT_HBB_GB1505B';
+const GB1524D = 'TRANSPORT_CHANGE_MGMT_GB1524D';
 const IP = 'IP_FM_GB1523E';
 const MW = 'TRANSPORT_MW_FM_GB1523D';
 const OTN = 'TRANSPORT_OTN_FM_GB1523D';
@@ -239,7 +244,6 @@ export const TEXT_CORRECTIONS: TextCorrection[] = [
   // --- In-review questionnaires: spacing / punctuation
   { find: 'upgrade、NEs', replace: 'upgrade, NEs', kind: 'spacing', only: [GB1524B] },
   { find: 'fulfilment？', replace: 'fulfilment?', kind: 'spacing', only: [GB1525A] },
-  { find: 'capability）× 100%', replace: 'capability) × 100%', kind: 'spacing', only: [GB1525A] },
   { find: 'implemented,assisted', replace: 'implemented, assisted', kind: 'spacing', only: [GB1525A] },
   { find: 'actions).The system', replace: 'actions). The system', kind: 'spacing', only: [GB1525A] },
   { find: 'deterioration,VoLTE', replace: 'deterioration, VoLTE', kind: 'spacing', only: [GB1503A] },
@@ -287,7 +291,6 @@ export const TEXT_CORRECTIONS: TextCorrection[] = [
   { find: 'type(e.g.', replace: 'type (e.g.', kind: 'spacing', only: [GB1503H] },
   { find: 'requirement(e.g.', replace: 'requirement (e.g.', kind: 'spacing', only: [GB1503H] },
   { find: 'severity/ priority', replace: 'severity/priority', kind: 'spacing', only: [GB1503H] },
-  { find: 'congestion/ give', replace: 'congestion/give', kind: 'spacing', only: [GB1503H] },
   { find: 'analysis(RCA) should within', replace: 'analysis (RCA) should be within', kind: 'spacing', only: [GB1503H] },
   { find: 'Ticket(TT)', replace: 'Ticket (TT)', kind: 'spacing', only: [GB1505A] },
   { find: 'Sub-scenario-1:Service', replace: 'Sub-scenario-1: Service', kind: 'spacing', only: [GB1505A] },
@@ -342,7 +345,6 @@ export const TEXT_CORRECTIONS: TextCorrection[] = [
   { find: 'its able to adjust in case its found differences', replace: "it's able to adjust in case it finds differences", kind: 'grammar', only: [GB1522B] },
   { find: 'Run Book Automations requires further', replace: 'Run Book Automations and require further', kind: 'grammar', only: [GB1522B] },
   { find: 'was considered reaching its top score', replace: 'was considered to reach its top score', kind: 'grammar', only: [GB1522B] },
-  { find: 'Service Capabilities who are not available, require consensus', replace: 'Service Capabilities that are not available require consensus', kind: 'grammar', only: [GB1524A] },
   { find: 'Prior to set the Intent', replace: 'Prior to setting the Intent', kind: 'grammar', only: [GB1524A, GB1524B] },
   { find: 'impacts and evaluate subsequent risk', replace: 'impacts and evaluates subsequent risk', kind: 'grammar', only: [GB1524A, GB1524B] },
   { find: 'changes that has been', replace: 'changes that have been', kind: 'grammar', only: [GB1524A] },
@@ -452,6 +454,107 @@ export const TEXT_CORRECTIONS: TextCorrection[] = [
   { find: 'Private line.Built', replace: 'Private line. Built', kind: 'spacing', only: [GB1502D_V1_1] },
   { find: 'Private Line.Powered', replace: 'Private Line. Powered', kind: 'spacing', only: [GB1502D_V1_1] },
   { find: '? Note: ', replace: '?\n\nNote: ', kind: 'spacing', only: [GB1504B_V3] },
+  // New questionnaires (TMF_UPDATES_PLAN.md)
+  { find: '(inlcuding but', replace: '(including but', kind: 'spelling', only: [GB1502A] },
+  { find: 'serivce', replace: 'service', kind: 'spelling', only: [GB1502A] },
+  { find: 'intenvention', replace: 'intervention', kind: 'spelling', only: [GB1502A] },
+  { find: 'confiuration', replace: 'configuration', kind: 'spelling', only: [GB1502A] },
+  { find: 'solutuion', replace: 'solution', kind: 'spelling', only: [GB1502A] },
+  { find: 'solutionss', replace: 'solutions', kind: 'spelling', only: [GB1502A] },
+  { find: 'Netwrok', replace: 'Network', kind: 'spelling', only: [GB1502A] },
+  { find: 'converage and inference', replace: 'coverage and interference', kind: 'spelling', only: [GB1502A] },
+  { find: 'interfere measurements', replace: 'interference measurements', kind: 'spelling', only: [GB1502A] },
+  { find: 'sufficicency', replace: 'sufficiency', kind: 'spelling', only: [GB1502A] },
+  { find: 'optimiztaion policis', replace: 'optimization policies', kind: 'spelling', only: [GB1502A] },
+  { find: 'utlizing', replace: 'utilizing', kind: 'spelling', only: [GB1502A] },
+  { find: 'servce', replace: 'service', kind: 'spelling', only: [GB1502A] },
+  { find: 'optimial', replace: 'optimal', kind: 'spelling', only: [GB1502A] },
+  { find: 'verificationa and', replace: 'verification and', kind: 'spelling', only: [GB1502A] },
+  { find: 'corrresponding process in minutues', replace: 'corresponding process in minutes', kind: 'spelling', only: [GB1502A] },
+  { find: '5 mintue, 15 mintues', replace: '5 minutes, 15 minutes', kind: 'spelling', only: [GB1502A] },
+  { find: 'living streaming', replace: 'live streaming', kind: 'spelling', only: [GB1502A] },
+  { find: 'Human expertises evaluate', replace: 'Human experts evaluate', kind: 'spelling', only: [GB1502A] },
+  { find: 'naturally language based', replace: 'natural language based', kind: 'spelling', only: [GB1502A] },
+  { find: '(inlcude but not limited to', replace: '(including but not limited to', kind: 'grammar', only: [GB1502A] },
+  { find: 'result inlcude but not limited to', replace: 'results include but are not limited to', kind: 'grammar', only: [GB1502A] },
+  { find: 'and generate the intent fulfilment report', replace: 'and generates the intent fulfilment report', kind: 'grammar', only: [GB1502A] },
+  { find: 'System automatically evaluate the', replace: 'System automatically evaluates the', kind: 'grammar', only: [GB1502A] },
+  { find: 'The system evaluate the intent', replace: 'The system evaluates the intent', kind: 'grammar', only: [GB1502A] },
+  { find: 'Human manually evaluate the', replace: 'Human manually evaluates the', kind: 'grammar', only: [GB1502A] },
+  { find: 'The System intelligently translate the', replace: 'The System intelligently translates the', kind: 'grammar', only: [GB1502A] },
+  { find: 'System automatically collect various', replace: 'System automatically collects various', kind: 'grammar', only: [GB1502A] },
+  { find: 'experience data, and process data', replace: 'experience data, and processes data', kind: 'grammar', only: [GB1502A] },
+  { find: 'Human manually select data to be used and use the', replace: 'Human manually selects data to be used and uses the', kind: 'grammar', only: [GB1502A] },
+  { find: 'selects data to be used and use the', replace: 'selects data to be used and uses the', kind: 'grammar', only: [GB1502A] },
+  { find: 'Human use the system', replace: 'Human uses the system', kind: 'grammar', only: [GB1502A] },
+  { find: 'to collect data and manually filter out', replace: 'to collect data and manually filters out', kind: 'grammar', only: [GB1502A] },
+  { find: 'The System intelligently evaluate the', replace: 'The System intelligently evaluates the', kind: 'grammar', only: [GB1502A] },
+  { find: 'The System evaluate the service', replace: 'The System evaluates the service', kind: 'grammar', only: [GB1502A] },
+  { find: 'and generate the service delivery solutions by', replace: 'and generate service delivery solutions by', kind: 'grammar', only: [GB1502A] },
+  { find: 'the solution to be execute,', replace: 'the solution to be executed,', kind: 'grammar', only: [GB1502A] },
+  { find: 'and select the solution to be executed', replace: 'and selects the solution to be executed', kind: 'grammar', only: [GB1502A] },
+  { find: 'Human expert select the', replace: 'Human expert selects the', kind: 'grammar', only: [GB1502A] },
+  { find: 'automatically verify and implement the', replace: 'automatically verifies and implements the', kind: 'grammar', only: [GB1502A] },
+  { find: 'The System verify and implement the', replace: 'The System verifies and implements the', kind: 'grammar', only: [GB1502A] },
+  { find: 'The System verifies and implement the', replace: 'The System verifies and implements the', kind: 'grammar', only: [GB1502A] },
+  { find: 'delivery solutions includes network', replace: 'delivery solutions include network', kind: 'grammar', only: [GB1502A] },
+  { find: 'impact factors includes but not', replace: 'impact factors include but are not', kind: 'grammar', only: [GB1502A] },
+  { find: 'includes but not limited to', replace: 'includes but is not limited to', kind: 'grammar', only: [GB1502A] },
+  { find: 'implement service delivering policies and network configurations.', replace: 'implement service delivering policies and network configurations?', kind: 'grammar', only: [GB1502A] },
+  { find: 'number of user possible to subscribe', replace: 'number of users able to subscribe', kind: 'grammar', only: [GB1502A] },
+  { find: 'for subscribers consumption.For individual service, Subscribers is UE', replace: 'for subscribers\' consumption. For individual services, the subscriber is the UE', kind: 'grammar', only: [GB1502A] },
+  { find: 'Note1:', replace: 'Note 1:', kind: 'spacing', only: [GB1502A] },
+  { find: 'Note2:', replace: 'Note 2:', kind: 'spacing', only: [GB1502A] },
+  { find: 'A)The', replace: 'A) The', kind: 'spacing', only: [GB1502A] },
+  { find: 'B)The', replace: 'B) The', kind: 'spacing', only: [GB1502A] },
+  { find: 'C)Human', replace: 'C) Human', kind: 'spacing', only: [GB1502A] },
+  { find: 'D)Human', replace: 'D) Human', kind: 'spacing', only: [GB1502A] },
+  { find: '(e.g.,advanced scenic area package)for', replace: '(e.g., advanced scenic area package) for', kind: 'spacing', only: [GB1502A] },
+  { find: 'airport,railway station,venue, scenic area,etc', replace: 'airport, railway station, venue, scenic area, etc.', kind: 'spacing', only: [GB1502A] },
+  { find: 'airport,railway station,Venue', replace: 'airport, railway station, venue', kind: 'spacing', only: [GB1502A] },
+  { find: 'video,Web', replace: 'video, Web', kind: 'spacing', only: [GB1502A] },
+  { find: 'Live streaming,Video call,Video conference', replace: 'Live streaming, Video call, Video conference', kind: 'spacing', only: [GB1502A] },
+  { find: 'SMS(Short', replace: 'SMS (Short', kind: 'spacing', only: [GB1502A] },
+  { find: 'MMS(Multimedia', replace: 'MMS (Multimedia', kind: 'spacing', only: [GB1502A] },
+  { find: 'throughput,latency', replace: 'throughput, latency', kind: 'spacing', only: [GB1502A] },
+  { find: 'result(including', replace: 'result (including', kind: 'spacing', only: [GB1502A] },
+  { find: 'rules(e.g.', replace: 'rules (e.g.', kind: 'spacing', only: [GB1502A] },
+  { find: 'data,network', replace: 'data, network', kind: 'spacing', only: [GB1502A] },
+  { find: 'rate,Number', replace: 'rate, Number', kind: 'spacing', only: [GB1502A] },
+  { find: 'generation,but need', replace: 'generation, but needs', kind: 'spacing', only: [GB1502A] },
+  { find: 'solutions..', replace: 'solutions.', kind: 'spacing', only: [GB1502A] },
+  { find: 'rules..', replace: 'rules.', kind: 'spacing', only: [GB1502A] },
+  { find: 'How does the System evaluates solution', replace: 'How does the System evaluate solution', kind: 'grammar', only: [OTN_PL] },
+  { find: 'time-delay and detect OTS', replace: 'time-delay and detects OTS', kind: 'grammar', only: [OTN_PL] },
+  { find: 'The system automatically detect the', replace: 'The system automatically detects the', kind: 'grammar', only: [OTN_PL] },
+  { find: 'The System may uses', replace: 'The System may use', kind: 'grammar', only: [OTN_PL] },
+  { find: 'service interrupt when', replace: 'service interruption when', kind: 'grammar', only: [OTN_PL] },
+  { find: 'customed rules', replace: 'custom rules', kind: 'grammar', only: [OTN_PL] },
+  { find: 'The people use system to identify', replace: 'People use the system to identify', kind: 'grammar', only: [OTN_PL] },
+  { find: 'People manually identified risks based on experience, manually find out', replace: 'People manually identify risks based on experience, and manually find out', kind: 'grammar', only: [OTN_PL] },
+  { find: 'large number of service.', replace: 'large number of services.', kind: 'grammar', only: [OTN_PL] },
+  { find: 'or can continuously learns', replace: 'or can continuously learn', kind: 'grammar', only: [OTN_PL] },
+  { find: 'OCH performance etc. based', replace: 'OCH performance, etc. based', kind: 'grammar', only: [OTN_PL] },
+  { find: 'underlaying', replace: 'underlying', kind: 'spelling', only: [OTN_PL] },
+  { find: 'solution(such', replace: 'solution (such', kind: 'spacing', only: [OTN_PL] },
+  { find: 'Service quality and detect anomalies', replace: 'Service quality and detects anomalies', kind: 'grammar', only: [GB1503H, OTN_PL] },
+  { find: '(CloudCo), And MEF', replace: '(CloudCo), and MEF', kind: 'grammar', only: [GB1503H, OTN_PL] },
+  { find: '(e.g.,latency', replace: '(e.g., latency', kind: 'spacing', only: [GB1503H, OTN_PL] },
+  { find: 'toplogy', replace: 'topology', kind: 'spelling', only: [GB1505B] },
+  { find: 'and then recommend the best choice', replace: 'and then recommends the best choice', kind: 'grammar', only: [GB1505B] },
+  { find: 'Below is the list of sub-scenario described', replace: 'Below is the list of sub-scenarios described', kind: 'grammar', only: [GB1505B] },
+  { find: 'managed through AI model', replace: 'managed through an AI model', kind: 'grammar', only: [GB1505B] },
+  { find: 'managed through an AI assistance', replace: 'managed through AI assistance', kind: 'grammar', only: [GB1505B] },
+  { find: 'and my need Human', replace: 'and may need Human', kind: 'spelling', only: [GB1524D] },
+  { find: 'manually defines rules', replace: 'manually defined rules', kind: 'spelling', only: [GB1524D] },
+  { find: 'flightpaths', replace: 'light paths', kind: 'spelling', only: [GB1524D] },
+  { find: 'Prior to set the Intent', replace: 'Prior to setting the Intent', kind: 'grammar', only: [GB1524D] },
+  { find: 'impacts and evaluate subsequent risk', replace: 'impacts and evaluates subsequent risk', kind: 'grammar', only: [GB1524D] },
+  { find: 'changes that has been', replace: 'changes that have been', kind: 'grammar', only: [GB1524D] },
+  { find: 'approvals,...)', replace: 'approvals, ...)', kind: 'spacing', only: [GB1524D] },
+  { find: 'Intent Translation, & Intent', replace: 'Intent Translation & Intent', kind: 'spacing', only: [GB1524D] },
+  { find: '? Note: ', replace: '?\n\nNote: ', kind: 'spacing', only: [GB1502B] },
+  { find: '< 1 hours', replace: '< 1 hour', kind: 'grammar', only: [GB1502B] },
 ];
 
 // Generic spacing clean-up, applied before the list above: collapses repeated spaces inside a
@@ -463,11 +566,13 @@ export function normalizeSpacing(text: string): string {
     .replace(/：/g, ': ')
     .replace(/，/g, ', ')
     .replace(/（/g, ' (')
+    .replace(/）/g, ')')
     .replace(/(\S)[ \t]{2,}(?=\S)/g, '$1 ')
     .replace(/(\S)[ \t]+([,.?;:)])(?=\s|$)/g, '$1$2')
     .replace(/\( +/g, '(')
     .replace(/[ \t]+(?=\r?\n|$)/g, '')
-    .replace(/^ \(/gm, '(');
+    .replace(/^ \(/gm, '(')
+    .replace(/^(\d\.)(?=[A-Z])/gm, '$1 ');
 }
 
 export function correctText(text: string, codes: string[], matches?: Map<TextCorrection, number>): string {

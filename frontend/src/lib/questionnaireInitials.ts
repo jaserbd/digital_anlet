@@ -13,6 +13,7 @@ const DOMAIN_ABBREVIATIONS: Record<string, string> = {
   'Home Broadband': 'HBB',
   'Individual Services': 'IS',
   'IP Private Line': 'IPPL',
+  'OTN Private Line': 'OTNPL',
   'Private Line': 'PL',
   Security: 'SEC',
 };
@@ -31,6 +32,7 @@ const HVS_ABBREVIATIONS: Record<string, string> = {
   'Complaint Handling': 'CH',
   'Service Delivery': 'SD',
   'Service Fault Management': 'SFM',
+  'Problem Management': 'PM',
 };
 
 /** Initials of each word ("Network Slicing" → "NS"), for domains/HVSs added later. */

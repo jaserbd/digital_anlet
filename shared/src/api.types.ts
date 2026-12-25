@@ -160,7 +160,7 @@ export interface QuestionnaireVersionInfoDto {
   isLatest: boolean;
 }
 
-// The caller's own response, as shown on the assessment picker.
+// The caller's own response, as shown on the assessment picker. Null until something was answered.
 export interface MyResponseDto {
   id: string;
   status: ResponseStatus;
@@ -703,8 +703,9 @@ export interface HvsListItemDto extends QuestionnaireVersionInfoDto {
   // assessments with several versions, and never for Normal Users (null).
   submittedCount: number | null;
   averageScore: number | null;
-  // The caller has submitted at least one of its questionnaires.
-  hasMyResult: boolean;
+  // The caller's own progress: submitted (at least one of its questionnaires), started (any answer,
+  // comment or KEI), or null — not started. Drives the personal Results list.
+  myStatus: ResponseStatus | null;
 }
 
 // The caller's answers to the previous version, matched to the new version's questions

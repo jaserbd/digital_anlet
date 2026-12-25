@@ -7,7 +7,7 @@ import { parseIpFmXlsx } from './parseIpFmXlsx';
 import { parseTransportMicrowaveXlsx, parseTransportOtnXlsx } from './parseTransportXlsx';
 import { parseFixedAccessXlsx } from './parseFixedAccessXlsx';
 import { parseReviewQuestionnaires } from './parseReviewQuestionnaires';
-import { parseUpdatedQuestionnaires } from './parseUpdatedQuestionnaires';
+import { parseNewQuestionnaires, parseUpdatedQuestionnaires } from './parseUpdatedQuestionnaires';
 import { TEXT_CORRECTIONS, applyTextCorrections, normalizeSpacing, type TextCorrection } from './textCorrections';
 
 const parsedAll: ParsedQuestionnaire[] = [
@@ -21,6 +21,7 @@ const parsedAll: ParsedQuestionnaire[] = [
   parseFixedAccessXlsx(),
   ...parseReviewQuestionnaires(),
   ...parseUpdatedQuestionnaires(),
+  ...parseNewQuestionnaires(),
 ];
 
 function allText(q: ParsedQuestionnaire): string {
@@ -50,7 +51,7 @@ describe('TEXT_CORRECTIONS', () => {
       'bBroadband', 'Automatiion', 'behanivour', 'alliviate', 'guaranteee', 'transimission', 'requirment', 'excuted',
       'optimiztaion', 'coverge', 'limiited', 'hourss', 'serveral', 'capabitlities', 'questionnarie', 'inculde', 'eveluates',
       'quaity', 'indicactor', 'gardrails', 'peformed', 'Maintenace', 'deviaiton', 'confrmation', 'identifiying', 'occured',
-      'anomal ', 'manually defines rules', '、', '？', '）']) {
+      'anomal ', 'inlcud', 'serivce', 'servce', 'mintue', 'toplogy', 'Netwrok', 'customed', 'manually defines rules', '、', '？', '）']) {
       expect(text).not.toContain(typo);
     }
   });

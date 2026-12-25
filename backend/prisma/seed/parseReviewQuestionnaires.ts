@@ -35,6 +35,8 @@ import { joinColumnText, readSheetRows, repoRootXlsxPath } from './xlsxParseUtil
 import { readWorkbook } from './readWorkbook';
 
 export const REVIEW_QUESTIONNAIRE_DIR = 'review_questionnaires';
+export const UPDATES_DIR = 'tmf_updates/2026-12-25';
+export const PRIVATE_LINE_ASSURANCE_FILE = 'GB1503D_Enterprise_Private_Line_Service_Assurance_Questionnaire_v2.0.0.xlsx';
 
 type Guideline =
   | { kind: 'standard' }
@@ -52,6 +54,9 @@ export interface ReviewQuestionnaireConfig {
   hvsCategory: string;
   hasE2ECheck: boolean;
   fileName: string;
+  /** Repo folder of the file; default REVIEW_QUESTIONNAIRE_DIR. Newer files whose questions and
+   * scoring are unchanged replace the original in place (TMF_UPDATES_PLAN.md). */
+  directory?: string;
   layout: Omit<FmSheetLayout, 'fileLabel'>;
   kei?: Omit<KeiLayout, 'fileLabel' | 'questionSheet' | 'scoringSheet'>;
   guideline: Guideline;
@@ -118,7 +123,9 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'Core',
     hvsCategory: 'Deployment',
     hasE2ECheck: false,
-    fileName: 'GB1522B_Core_Network_Deployment_Questionnaire_v1.0.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1522B_Core_Network_Deployment_Questionnaire_v1.0.1.xlsx',
+    sourceVersion: '1.0.1',
     layout: {
       ...COMMON,
       questionSheet: 'Questionnaire',
@@ -140,7 +147,9 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'RAN',
     hvsCategory: 'Change Management',
     hasE2ECheck: false,
-    fileName: 'GB1524A_Wireless Network Change Management Questionnaire with indicators _V2.0.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1524A_Wireless_Network_Change_Management_Questionnaire_with_indicators_v2.0.1.xlsx',
+    sourceVersion: '2.0.1',
     layout: {
       ...COMMON,
       questionSheet: 'Questionnaire',
@@ -164,7 +173,9 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'Core',
     hvsCategory: 'Change Management',
     hasE2ECheck: false,
-    fileName: 'GB1524B_Core_Network_Change_Management_Questionnaire_v1.1.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1524B_Core_Network_Change_Management_Questionnaire_v1.1.1.xlsx',
+    sourceVersion: '1.1.1',
     layout: {
       ...COMMON,
       questionSheet: 'Core Network Change Management',
@@ -187,7 +198,9 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'IP',
     hvsCategory: 'Change Management',
     hasE2ECheck: true,
-    fileName: 'GB1524E_IP_Change_Management_Questionnaire_v1.1.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1524E_IP_Change_Management_Questionnaire_v1.1.1.xlsx',
+    sourceVersion: '1.1.1',
     layout: {
       ...COMMON,
       questionSheet: 'Change Management',
@@ -211,7 +224,9 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'RAN',
     hvsCategory: 'Quality Optimization',
     hasE2ECheck: false,
-    fileName: 'GB1525A_RAN Network Quality Optimization_Questionnaire_V1.1.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1525A_RAN_Quality_Optimization_Questionnaire_v1.1.1.xlsx',
+    sourceVersion: '1.1.1',
     layout: {
       ...COMMON,
       questionSheet: 'RAN Network Optimization',
@@ -253,6 +268,7 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
   },
   {
     code: 'IP_QUALITY_OPT_GB1525E',
+    sourceVersion: '2.0.1',
     name: 'IP Network Quality Optimization',
     networkType: 'IP',
     hvsCategory: 'Quality Optimization',
@@ -306,7 +322,9 @@ export const NETWORK_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'RAN',
     hvsCategory: 'Routine Maintenance',
     hasE2ECheck: false,
-    fileName: 'GB1528A_RAN_Routine_Maintenance_Questionnaire_V1.0.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1528A_RAN_Routine_Maintenance_Questionnaire_V1.1.0.xlsx',
+    sourceVersion: '1.1.0',
     layout: {
       ...COMMON,
       questionSheet: 'Questionnaire',
@@ -373,6 +391,7 @@ export const SERVICE_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
   },
   {
     code: 'SERVICE_ASSURANCE_INDIVIDUAL_GB1503A',
+    sourceVersion: '2.0.0',
     name: 'Individual Services Service Assurance',
     networkType: 'Individual Services',
     hvsCategory: 'Service Assurance',
@@ -421,21 +440,23 @@ export const SERVICE_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
   },
   {
     code: 'SERVICE_ASSURANCE_IP_PRIVATE_LINE_GB1503H',
+    sourceVersion: '2.0.0', // published as the IP half of GB1503D; same options and scoring as GB1503H v1.0.0,
     name: 'IP Private Line Service Assurance',
     networkType: 'IP Private Line',
     hvsCategory: 'Service Assurance',
     hasE2ECheck: false,
-    fileName: 'GB1503H_IP Private Line_Service Assurance_Questionnaire_v1.0.0.xlsx',
+    directory: UPDATES_DIR,
+    fileName: PRIVATE_LINE_ASSURANCE_FILE,
     layout: {
       ...COMMON,
-      questionSheet: 'Service Assurance Questionnaire',
-      scoringSheet: 'Scoring',
+      questionSheet: 'IP PL Service Assurance',
+      scoringSheet: 'Scoring-IP PL',
       subScenarioNameRow: 1,
       subScenarioWeightRow: 2,
-      subScenarioColumnStart: 9, // J — the Scoring sheet only scores this first column
+      subScenarioColumnStart: 9, // J
       subScenarioCount: 5,
       questionRows: [3, 10],
-      scoringRowOffset: 0,
+      scoringRowOffset: 1,
     },
     guideline: { kind: 'standard' },
     demo: { firstQuestionRow: 3, firstSubScenarioColumn: 9 },
@@ -446,7 +467,9 @@ export const SERVICE_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
     networkType: 'Individual Services',
     hvsCategory: 'Complaint Handling',
     hasE2ECheck: false,
-    fileName: 'GB1504A_Individual_Services_Complaint_Handling_Questionnaire_v1.1.0_0422(with tracking version).xlsx',
+    directory: UPDATES_DIR,
+    fileName: 'GB1504A_Mobile_Service_Complaint_Handling_Questionnaire_v1.1.1.xlsx',
+    sourceVersion: '1.1.1',
     layout: {
       ...COMMON,
       questionSheet: 'Customer Complaint(Clear)',
@@ -511,13 +534,13 @@ export const SERVICE_LAYER_REVIEW_QUESTIONNAIRES: ReviewQuestionnaireConfig[] = 
   },
 ];
 
-export function reviewQuestionnairePath(fileName: string): string {
-  return repoRootXlsxPath(`${REVIEW_QUESTIONNAIRE_DIR}/${fileName}`);
+export function reviewQuestionnairePath(config: Pick<ReviewQuestionnaireConfig, 'fileName' | 'directory'>): string {
+  return repoRootXlsxPath(`${config.directory ?? REVIEW_QUESTIONNAIRE_DIR}/${config.fileName}`);
 }
 
 export function parseReviewQuestionnaire(config: ReviewQuestionnaireConfig): ParsedQuestionnaire {
   const fileLabel = config.fileName;
-  const workbook = readWorkbook(reviewQuestionnairePath(config.fileName));
+  const workbook = readWorkbook(reviewQuestionnairePath(config));
   const { subScenarios, questions } = readFmSheets(workbook, { fileLabel, ...config.layout });
 
   let guidelineText: string | null = null;

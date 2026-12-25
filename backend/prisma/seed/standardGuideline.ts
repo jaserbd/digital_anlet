@@ -28,6 +28,14 @@ function key(text: string | null, length: number): string {
   return (text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, length);
 }
 
+/** The guidance text; GB1503A v2.1.0 splits it into a letter ("A)") and a text column. */
+function guidelineCell(row: unknown[] | undefined, column: number): string | null {
+  const text = cellText(row?.[column]);
+  if (text && !/^[A-D]\)$/.test(text)) return text;
+  const next = cellText(row?.[column + 1]);
+  return next ? [text, next].filter(Boolean).join(' ') : text;
+}
+
 export function readStandardGuideline(
   workbook: XLSX.WorkBook,
   fileLabel: string,
@@ -74,7 +82,9 @@ export function readStandardGuideline(
   let current: number | null = null;
   for (let row = tableHeaderRow + 1; row < rows.length; row++) {
     const questionText = cellText(rows[row]?.[questionColumn]);
-    const guideline = cellText(rows[row]?.[guidelineColumn]);
+    // GB1503D keeps its change history right below the table.
+    if (questionText && /^Change History$/i.test(questionText)) break;
+    const guideline = guidelineCell(rows[row], guidelineColumn);
     const capability = capabilityColumn >= 0 ? cellText(rows[row]?.[capabilityColumn]) : null;
     const activity = activityColumn >= 0 ? cellText(rows[row]?.[activityColumn]) : null;
     if (!questionText && !guideline && !capability) continue;

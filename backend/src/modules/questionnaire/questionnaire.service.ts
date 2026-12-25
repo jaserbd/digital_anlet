@@ -7,8 +7,10 @@ import type {
   QuestionOptionDto,
   QuestionnaireDto,
   QuestionnaireSummaryDto,
+  ResponseStatus,
 } from '@anlet/shared';
 import { prisma } from '../../lib/prisma';
+import { RESPONSE_WITH_DATA } from '../../lib/responseData';
 import { round4 } from '../../lib/rounding';
 import { HVS_GROUPS } from './hvsGroups';
 import { findSupersedingVersion, newestPerFamily, versionLabel, versionedName } from './versions';
@@ -96,9 +98,10 @@ async function loadListing(projectId: string | null, viewer: ListingViewer) {
     ...all.filter((q) => latestIds.has(q.id) && !selectedFamilies.has(q.family)).map((q) => q.id),
   ]);
 
+  // Only what the caller really started — merely opening a questionnaire creates an empty response.
   const mine = viewer.membershipId
     ? await prisma.questionnaireResponse.findMany({
-        where: { membershipId: viewer.membershipId },
+        where: { membershipId: viewer.membershipId, ...RESPONSE_WITH_DATA },
         select: { id: true, questionnaireId: true, status: true, submittedAt: true, result: { select: { finalScore: true } } },
       })
     : [];
@@ -188,7 +191,11 @@ export async function listHvsEntries(
   const { summaries: questionnaires, orgResultsByCode } = await loadListing(projectId, viewer);
   const byCode = new Map(questionnaires.map((q) => [q.code, q]));
   const grouped = new Set(HVS_GROUPS.flatMap((g) => g.questionnaireCodes));
-  const submittedByMe = (code: string) => byCode.get(code)?.myResponse?.status === 'SUBMITTED';
+  // Submitted once any of an entry's questionnaires is; null when none was started.
+  const myStatus = (codes: string[]): ResponseStatus | null => {
+    const statuses = codes.flatMap((code) => byCode.get(code)?.myResponse?.status ?? []);
+    return statuses.includes('SUBMITTED') ? 'SUBMITTED' : (statuses[0] ?? null);
+  };
   // A group is selected for a project as a whole (both halves), so it's listed only when all of
   // its questionnaires are available. Its version is its first member's.
   const groups = HVS_GROUPS.filter((g) => g.questionnaireCodes.every((code) => byCode.has(code)));
@@ -207,7 +214,7 @@ export async function listHvsEntries(
       isLatest: first.isLatest,
       submittedCount: null,
       averageScore: null,
-      hasMyResult: g.questionnaireCodes.some(submittedByMe),
+      myStatus: myStatus(g.questionnaireCodes),
     };
   });
   for (const q of questionnaires) {
@@ -226,7 +233,7 @@ export async function listHvsEntries(
       isLatest: q.isLatest,
       submittedCount: results?.submittedCount ?? null,
       averageScore: results?.averageScore ?? null,
-      hasMyResult: submittedByMe(q.code),
+      myStatus: myStatus([q.code]),
     });
   }
   return items;

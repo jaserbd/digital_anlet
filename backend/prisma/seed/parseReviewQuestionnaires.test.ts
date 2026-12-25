@@ -19,7 +19,7 @@ const parsed = Object.fromEntries(
 function demoScore(code: string, sheet?: { questionSheet: string; firstQuestionRow: number; firstSubScenarioColumn: number }) {
   const config = byCode[code] as ReviewQuestionnaireConfig;
   return scoreDemoAnswers(parsed[code]!, {
-    fileName: `${REVIEW_QUESTIONNAIRE_DIR}/${config.fileName}`,
+    fileName: `${config.directory ?? REVIEW_QUESTIONNAIRE_DIR}/${config.fileName}`,
     questionSheet: config.layout.questionSheet,
     ...config.demo,
     ...sheet,
@@ -163,13 +163,13 @@ describe('parseReviewQuestionnaires (REVIEW_QUESTIONNAIRES_PLAN.md)', () => {
   });
 
   // Golden masters: the workbooks' own demo answers vs the values their formulas cached.
-  // Most demo sheets answer everything "A"; GB1521E, GB1524E and GB1525E have mixed answers.
+  // Most demo sheets answer everything "A"; GB1521E, GB1524A, GB1524E and GB1525E have mixed answers.
   it.each([
     ['IP_PLANNING_GB1521E', 1.05, 0],
     ['RAN_DEPLOYMENT_GB1522A', 4, 1],
     ['CORE_DEPLOYMENT_GB1522B', 4, 1],
-    ['RAN_CHANGE_MGMT_GB1524A', 4, 1],
-    ['IP_CHANGE_MGMT_GB1524E', 0.8, 0],
+    ['RAN_CHANGE_MGMT_GB1524A', 3.52, 0.8],
+    ['IP_CHANGE_MGMT_GB1524E', 0.95, 0],
     ['IP_QUALITY_OPT_GB1525E', 1, 0],
     ['RAN_ENERGY_EFF_GB1526A', 4, 1],
     ['RAN_ROUTINE_MAINT_GB1528A', 4, 1],
@@ -214,9 +214,10 @@ describe('parseReviewQuestionnaires (REVIEW_QUESTIONNAIRES_PLAN.md)', () => {
     expect(result.finalScore).toBeCloseTo(2.4 / 0.85, 4);
   });
 
-  it("scores the IP Private Line demo's single scored column like the sheet (4), per sub-scenario", () => {
-    // GB1503H's Scoring sheet scores one answer column only; the demo answers just that one.
-    expect(demoScore('SERVICE_ASSURANCE_IP_PRIVATE_LINE_GB1503H').subScenarioScores.map((s) => s.overallScore)).toEqual([4, null, null, null, null]);
+  it('scores the IP Private Line demo (GB1503D v2.0.0) per sub-scenario like the sheet', () => {
+    const result = demoScore('SERVICE_ASSURANCE_IP_PRIVATE_LINE_GB1503H');
+    expect(result.subScenarioScores.map((x) => x.overallScore)).toEqual([0.1, 4, 4, 4, 4].map((v) => expect.closeTo(v, 6)));
+    expect(result.finalScore).toBeCloseTo(3.22, 4);
   });
 
   it('scores Private Line Service Delivery once per question, compensated: demo BABAAAAAA → 3.5 (the sheet, without compensation, gives 3.2)', () => {
@@ -244,7 +245,7 @@ describe('parseReviewQuestionnaires (REVIEW_QUESTIONNAIRES_PLAN.md)', () => {
   it('parses KEIs with criteria from the Scoring sheet', () => {
     expect(parsed.RAN_CHANGE_MGMT_GB1524A!.effectivenessIndicators.map((k) => [k.name, k.weight, k.optionCriteria])).toEqual([
       ['First Time Right (FTR)', 0.6, { A: 4, B: 3, C: 2, D: 1 }],
-      ['Change Success Rate', 0.4, { A: 4, B: 3, C: 2, D: 1 }],
+      ['Automated Change Success Rate', 0.4, { A: 4, B: 3, C: 2, D: 1 }],
     ]);
     expect(parsed.RAN_QUALITY_OPT_GB1525A!.keiNote).toMatch(/^Note: the proposed values/);
     expect(parsed.RAN_ENERGY_EFF_GB1526A!.keiNote).toMatch(/One solution can be one energy saving action/);

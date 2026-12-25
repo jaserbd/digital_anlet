@@ -6,6 +6,7 @@ import type {
   ProjectImportResultRowDto,
 } from '@anlet/shared';
 import { prisma } from '../../lib/prisma';
+import { RESPONSE_WITH_DATA } from '../../lib/responseData';
 import { generatePassword } from '../../lib/generatePassword';
 import { normalizeEmail } from '../../lib/email';
 import { createOrganization } from '../organizations/organizations.service';
@@ -34,16 +35,6 @@ export class ProjectRoleConflictError extends Error {}
 
 // Project Admins come from the consultancy: Application Admins and members of this organization.
 export const CONSULTANCY_ORGANIZATION_NAME = 'Detecon';
-
-// Same rule as users.service.ts: a response with something worth keeping.
-const RESPONSE_WITH_DATA = {
-  OR: [
-    { status: 'SUBMITTED' as const },
-    { answers: { some: {} } },
-    { comments: { some: {} } },
-    { keis: { some: {} } },
-  ],
-};
 
 const PROJECT_SELECT = {
   id: true,

@@ -6,6 +6,7 @@ import type {
 } from '@anlet/shared';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { RESPONSE_WITH_DATA } from '../../lib/responseData';
 import { hashPassword } from '../../lib/password';
 import { normalizeEmail } from '../../lib/email';
 import { generatePassword } from '../../lib/generatePassword';
@@ -154,18 +155,6 @@ function findMembership(userId: string, organizationId: string, projectId: strin
   // findFirst: Prisma can't express a null in a compound-unique lookup.
   return prisma.membership.findFirst({ where: { userId, organizationId, projectId } });
 }
-
-// A response that holds something worth keeping: submitted, or with any answer, comment or KEI.
-// Opening a questionnaire or results page creates an empty IN_PROGRESS response, which must not
-// make a membership impossible to remove (MULTI_ORG_PLAN.md).
-const RESPONSE_WITH_DATA = {
-  OR: [
-    { status: 'SUBMITTED' as const },
-    { answers: { some: {} } },
-    { comments: { some: {} } },
-    { keis: { some: {} } },
-  ],
-};
 
 // Re-read from the DB on every privileged call rather than trusting the JWT payload, so a
 // token issued before a role change can't be used to claim super admin rights.

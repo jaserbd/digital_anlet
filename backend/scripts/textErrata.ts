@@ -27,7 +27,7 @@ const SOURCES: Source[] = [
 ].map((s) => ({ ...s, filePath: repoRootXlsxPath(s.fileName) }));
 
 for (const c of REVIEW_QUESTIONNAIRES) {
-  SOURCES.push({ label: c.name, fileName: c.fileName, filePath: reviewQuestionnairePath(c.fileName), codes: [c.code] });
+  SOURCES.push({ label: c.name, fileName: c.fileName, filePath: reviewQuestionnairePath(c), codes: [c.code] });
 }
 
 export interface ErrataFix {

@@ -122,6 +122,7 @@ export function parseCoreFaultManagementXlsx(xlsxPath?: string): ParsedQuestionn
 
   return {
     code: 'CORE_FM_GB1059B',
+    sourceVersion: '2.2.0', // CORE_FM.xlsx is older, but v2.2.0 (GB1523B) has the same content
     name: 'Core Network Fault Management',
     networkType: 'Core',
     hvsCategory: 'Fault Management',
@@ -188,6 +189,7 @@ export function parseCoreStabilityXlsx(xlsxPath?: string): ParsedQuestionnaire {
 
   return {
     code: 'CORE_STABILITY_GB1059B',
+    sourceVersion: '2.2.0',
     name: 'Core Network Stability',
     networkType: 'Core',
     hvsCategory: 'Stability',

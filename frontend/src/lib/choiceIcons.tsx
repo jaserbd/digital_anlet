@@ -18,6 +18,7 @@ import SpeedIcon from '@mui/icons-material/Speed';
 import EnergySavingsLeafIcon from '@mui/icons-material/EnergySavingsLeaf';
 import BuildIcon from '@mui/icons-material/Build';
 import SecurityIcon from '@mui/icons-material/Security';
+import TroubleshootIcon from '@mui/icons-material/Troubleshoot';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
@@ -37,6 +38,7 @@ const DOMAIN_ICONS: Record<string, ReactElement> = {
   'Individual Services': <PersonIcon />,
   'Private Line': <BusinessIcon />,
   'IP Private Line': <BusinessIcon />,
+  'OTN Private Line': <BusinessIcon />,
 };
 
 const HVS_ICONS: Record<string, ReactElement> = {
@@ -53,6 +55,7 @@ const HVS_ICONS: Record<string, ReactElement> = {
   'Service Assurance': <VerifiedIcon />,
   'Service Delivery': <LocalShippingIcon />,
   'Service Fault Management': <BugReportOutlinedIcon />,
+  'Problem Management': <TroubleshootIcon />,
 };
 
 export function domainIcon(domain: string): ReactElement {

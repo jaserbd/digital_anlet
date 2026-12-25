@@ -52,15 +52,28 @@ Added as second versions (existing projects stay on the old one until an Admin m
   Private Line Service Delivery v1.1.0, Home Broadband Complaint Handling v3.0.0
   (`parseUpdatedQuestionnaires.ts`). All Beta, so the new versions of the last three lose "(R)" and
   become part of new projects by default.
+- Individual Services Service Assurance v2.1.0 (2 mandatory KEIs) and IP Quality Optimization v2.0.2
+  ("Other" sub-scenario answered and scored). GA / Beta, so also without "(R)" and default.
 
-Still open: GB1503A (2 KEIs), GB1503D (replaces GB1503H, plus an OTN questionnaire), GB1525E ("Other"
-sub-scenario), the wording updates, the four new questionnaires, "(R)" on unchanged ones that are
-approved Beta or GA, and the recurring check.
+Updated in place (same options and scoring, so answers stay; `parseReviewQuestionnaires.ts` now reads
+the newer files): GB1522B, GB1524A, GB1524B, GB1524E, GB1525A, GB1528A, GB1504A, and IP Private Line
+Service Assurance (code still `…GB1503H`, now read from GB1503D v2.0.0: one example added to a note).
+Core FM + Stability are labelled v2.2.0; `CORE_FM.xlsx` stays the source, its content is identical.
+
+New (`NEW_QUESTIONNAIRES` in `parseUpdatedQuestionnaires.ts`): GB1502A, GB1502B, GB1505B and GB1524D
+(Alpha: "(R)", opt-in per project) and OTN Private Line Service Assurance from GB1503D (Beta: default
+for new projects).
+
+Still open: "(R)" on the ones updated in place or unchanged that are approved Beta or GA, and the
+recurring check. Waiting for TM Forum: GB1504E (weights TBD), Core FM v2.3.0 (draft).
+
+Source oddities left as they are: GB1503A's Closed-loop Success Rate has no option for 60-70%, and
+its recovery-time formula multiplies an average by 100; GB1502A Q2 option B repeats Q1's confirmation
+sentence; GB1502B asks for its KEIs per sub-scenario (here once per response, like all KEIs).
 
 ## Parser notes
 
 - RAN v3.0.1: done, `parseRanFmV3Xlsx.ts` (QUESTIONNAIRE_VERSIONS_PLAN.md).
-- New layouts, parser config still needed: GB1503A, GB1503D.
 - GB1502D v1.1.0 has no leading scenario column and numbers its sub-scenarios in another order than
   its answer columns.
 - The seed updates questions by position and never removes any, so structural versions must not be

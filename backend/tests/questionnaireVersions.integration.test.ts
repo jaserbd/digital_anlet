@@ -9,6 +9,7 @@ import {
 import {
   AcceptanceClosedError,
   QuestionnaireNotInProjectError,
+  deleteAnswer,
   getOrCreateResponse,
   getPreviousAnswers,
   getResult,
@@ -143,10 +144,28 @@ describe('questionnaire versions (real DB)', () => {
 
   it('gives Normal Users no organization-wide counts', async () => {
     const entries = ranOf(await listHvsEntries(projectId, { membershipId: submitter.membershipId }));
-    expect(entries.map((e) => [e.submittedCount, e.averageScore, e.hasMyResult])).toEqual([
-      [null, null, false],
-      [null, null, true],
+    expect(entries.map((e) => [e.submittedCount, e.averageScore, e.myStatus])).toEqual([
+      [null, null, null],
+      [null, null, 'SUBMITTED'],
     ]);
+  });
+
+  it("counts an assessment as the person's own only once something is answered, not when just opened", async () => {
+    const viewer = { membershipId: submitter.membershipId };
+    const status = async () => ranOf(await listHvsEntries(projectId, viewer)).find((e) => e.key === V3)!.myStatus;
+    const opened = await getOrCreateResponse(submitter, V3);
+    expect(await status()).toBeNull();
+
+    const v3 = await structure(V3);
+    const pair = { questionId: v3.questions[0]!.id, subScenarioId: v3.subScenarios[0]!.id };
+    await upsertAnswer(opened.id, submitter.sub, { ...pair, selectedOption: 'A' });
+    expect(await status()).toBe('IN_PROGRESS');
+    await deleteAnswer(opened.id, submitter.sub, pair);
+    expect(await status()).toBeNull();
+
+    // The other member only opened v2: no longer listed beside the current version.
+    const others = ranOf(await listQuestionnaires(projectId, { membershipId: starter.membershipId }));
+    expect(others.map((q) => q.code)).toEqual([V3]);
   });
 
   it('starts the new version empty and offers the earlier answers beside each question', async () => {
@@ -163,9 +182,16 @@ describe('questionnaire versions (real DB)', () => {
   });
 
   it('can be moved back, making the old version editable again', async () => {
+    const started = await getOrCreateResponse(submitter, V3);
+    const v3 = await structure(V3);
+    await upsertAnswer(started.id, submitter.sub, {
+      questionId: v3.questions[0]!.id,
+      subScenarioId: v3.subScenarios[0]!.id,
+      selectedOption: 'A',
+    });
     await updateProject(projectId, { questionnaireCodes: [V2] });
     expect((await getQuestionnaireByCode(V2, orgId, projectId)).acceptingResponses).toBe(true);
-    // The new version was opened, so it stays listed — as another version, read-only.
+    // The new version was started, so it stays listed — as another version, read-only.
     const mine = ranOf(await listQuestionnaires(projectId, { membershipId: submitter.membershipId }));
     expect(mine.map((q) => [q.code, q.isCurrent])).toEqual([[V3, false], [V2, true]]);
     expect((await getQuestionnaireByCode(V3, orgId, projectId)).acceptingResponses).toBe(false);

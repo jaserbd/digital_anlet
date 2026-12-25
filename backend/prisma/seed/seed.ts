@@ -11,7 +11,7 @@ import { parseIpFmXlsx } from './parseIpFmXlsx';
 import { parseTransportMicrowaveXlsx, parseTransportOtnXlsx } from './parseTransportXlsx';
 import { parseFixedAccessXlsx } from './parseFixedAccessXlsx';
 import { parseReviewQuestionnaires } from './parseReviewQuestionnaires';
-import { parseUpdatedQuestionnaires } from './parseUpdatedQuestionnaires';
+import { parseNewQuestionnaires, parseUpdatedQuestionnaires } from './parseUpdatedQuestionnaires';
 import countries from './data/countries.json';
 import { applyTextCorrections } from './textCorrections';
 import { CONSULTANCY_ORGANIZATION_NAME } from '../../src/modules/projects/projects.service';
@@ -331,6 +331,9 @@ async function main() {
   }
   // Newer versions of the above (QUESTIONNAIRE_VERSIONS_PLAN.md).
   for (const parsed of parseUpdatedQuestionnaires()) {
+    await seedQuestionnaire(parsed);
+  }
+  for (const parsed of parseNewQuestionnaires()) {
     await seedQuestionnaire(parsed);
   }
   if (!QUESTIONNAIRES_ONLY) {

@@ -143,7 +143,7 @@ export function readFmSheets(workbook: XLSX.WorkBook, layout: FmSheetLayout): Fm
       .split(/\r?\n/)[0]!
       .replace(/\s*\(\d+(?:\.\d+)?\s*%\)\s*$/, '')
       // "RAN Voice KPIs (including but not limited to …)" — the scope note stays in the description.
-      .replace(/\s*\(including\b.*$/i, '')
+      .replace(/\s*(?:\(|[,，]\s*)including\b.*$/i, '')
       .trim();
     const description =
       layout.subScenarioDescriptionRow != null

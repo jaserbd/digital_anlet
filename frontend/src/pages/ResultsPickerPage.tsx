@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import type { HvsListItemDto } from '@anlet/shared';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
@@ -28,13 +29,26 @@ export function ResultsPickerPage() {
     return <p>Something went wrong loading the available assessments.</p>;
   }
 
-  // The current version of each assessment, plus earlier ones the user has a result in.
-  const entries = hvsEntriesQuery.data.filter((e) => e.isCurrent || e.hasMyResult);
+  // Only what this person started or submitted, in any version.
+  const entries = hvsEntriesQuery.data.filter((e) => e.myStatus);
   const domains = [...new Set(entries.map((e) => e.networkType))];
   const entriesInDomain = entries.filter((e) => e.networkType === selectedDomain);
 
-  function goToEntry(entry: { kind: 'single' | 'group'; key: string }) {
-    navigate(entry.kind === 'group' ? `/results/hvs/${entry.key}` : `/results/questionnaire/${entry.key}`);
+  function goToEntry(entry: HvsListItemDto) {
+    if (entry.kind === 'group') navigate(`/results/hvs/${entry.key}`);
+    // Nothing to show before submitting: straight back to the answers.
+    else navigate(entry.myStatus === 'SUBMITTED' ? `/results/questionnaire/${entry.key}` : `/questionnaire/${entry.key}`);
+  }
+
+  if (entries.length === 0) {
+    return (
+      <PageShell title="Results" maxWidth={700}>
+        <Typography sx={{ mb: 2 }}>No results yet. Your assessments appear here once you start answering.</Typography>
+        <Button variant="contained" onClick={() => navigate('/domains')}>
+          Choose an assessment
+        </Button>
+      </PageShell>
+    );
   }
 
   return (
@@ -64,11 +78,10 @@ export function ResultsPickerPage() {
                 key={entry.key}
                 label={entry.name}
                 icon={domainIcon(entry.networkType)}
-                description={entry.isCurrent ? undefined : 'Previous version — your submitted result'}
+                description={`${entry.isCurrent ? '' : 'Previous version · '}${entry.myStatus === 'SUBMITTED' ? 'Submitted' : 'Started, not submitted'}`}
                 onClick={() => goToEntry(entry)}
               />
             ))}
-            {entriesInDomain.length === 0 && <Typography>No assessments available in this domain yet.</Typography>}
           </Stack>
         </>
       )}
