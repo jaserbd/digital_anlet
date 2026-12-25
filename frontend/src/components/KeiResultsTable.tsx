@@ -23,20 +23,20 @@ export function KeiResultsTable({ indicators, answers }: KeiResultsTableProps) {
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Indicator</TableCell>
+            <TableCell align="center">Indicator</TableCell>
             <TableCell align="center">Weight</TableCell>
-            <TableCell>Answer</TableCell>
+            <TableCell align="center">Answer</TableCell>
             <TableCell align="center">Score</TableCell>
-            <TableCell>Measured value</TableCell>
+            <TableCell align="center">Measured value</TableCell>
             <TableCell>Comment</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {keiResultRows(indicators, answers).map((r) => (
             <TableRow key={r.indicator.id}>
-              <TableCell sx={{ fontWeight: 600 }}>{r.indicator.name}</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 600 }}>{r.indicator.name}</TableCell>
               <TableCell align="center">{(r.indicator.weight * 100).toFixed(0)}%</TableCell>
-              <TableCell>{r.answer}</TableCell>
+              <TableCell align="center">{r.answer}</TableCell>
               <TableCell align="center">
                 {r.score != null ? (
                   r.score.toFixed(2)
@@ -46,7 +46,7 @@ export function KeiResultsTable({ indicators, answers }: KeiResultsTableProps) {
                   </Typography>
                 )}
               </TableCell>
-              <TableCell>{r.value ?? '—'}</TableCell>
+              <TableCell align="center">{r.value ?? '—'}</TableCell>
               <TableCell sx={{ whiteSpace: 'pre-wrap' }}>{r.comment ?? '—'}</TableCell>
             </TableRow>
           ))}

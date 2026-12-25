@@ -59,7 +59,7 @@ export function QuestionStepper({
           <Box key={group.name} sx={{ mb: 1.5 }}>
             <Typography
               sx={{
-                fontSize: '0.98em',
+                fontSize: '1rem',
                 fontWeight: 700,
                 color: groupColors.fg,
                 background: groupColors.bg,
@@ -113,7 +113,7 @@ function KeiStepButton({
     <Box sx={{ mb: 1.5 }}>
       <Typography
         sx={{
-          fontSize: '0.98em',
+          fontSize: '1rem',
           fontWeight: 700,
           color: colors.fg,
           background: colors.bg,

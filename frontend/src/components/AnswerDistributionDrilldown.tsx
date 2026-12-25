@@ -120,7 +120,7 @@ export function AnswerDistributionDrilldown({
         <Box key={group.name} sx={{ mb: 2.5 }}>
           <Typography
             sx={{
-              fontSize: '1.05em',
+              fontSize: '1.1rem',
               fontWeight: 700,
               borderLeft: '4px solid',
               borderColor: 'primary.main',

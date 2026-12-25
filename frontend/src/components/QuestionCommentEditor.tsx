@@ -119,7 +119,7 @@ export function QuestionCommentEditor({
       </label>
       {local.commentText.trim().length > 0 && (
         <fieldset style={{ marginTop: '0.5rem', border: 'none', padding: 0 }}>
-          <legend style={{ fontSize: '0.85em', color: '#666' }}>
+          <legend style={{ fontSize: '0.9rem', color: '#666666' }}>
             This comment applies to:{' '}
             {unansweredSubScenarioIds.length > 0 && (
               <span style={{ color: '#b8860b' }}>
@@ -148,7 +148,7 @@ export function QuestionCommentEditor({
                 >
                   <input type="checkbox" checked={isTagged} onChange={() => toggleSubScenario(s.id)} />
                   {s.name}
-                  {isUnanswered && <span style={{ fontSize: '0.8em', color: '#b8860b' }}>(unanswered)</span>}
+                  {isUnanswered && <span style={{ fontSize: '0.8125rem', color: '#b8860b' }}>(unanswered)</span>}
                 </label>
               );
             })}

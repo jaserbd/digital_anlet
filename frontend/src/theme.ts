@@ -30,11 +30,20 @@ export const theme = createTheme({
       'Arial',
       'sans-serif',
     ].join(','),
+    // The app's whole size scale — use a variant, never an own fontSize:
+    // h3 key number · h4 second number · h5 page title · h6 card title · subtitle1 block title ·
+    // body1 text · body2 tables, labels, notes · caption errors and fine print.
     h1: { fontWeight: 700 },
     h2: { fontWeight: 700 },
-    h3: { fontWeight: 600 },
+    h3: { fontWeight: 800, fontSize: '2.25rem', lineHeight: 1.2 },
+    h4: { fontWeight: 800, fontSize: '1.75rem', lineHeight: 1.2 },
     h5: { fontWeight: 700, letterSpacing: '-0.01em' },
     h6: { fontWeight: 700, letterSpacing: '-0.005em' },
+    subtitle1: { fontWeight: 700, fontSize: '1.1rem', lineHeight: 1.35 },
+    subtitle2: { fontWeight: 700, fontSize: '1rem', lineHeight: 1.4 },
+    body2: { fontSize: '0.9rem', lineHeight: 1.45 },
+    caption: { fontSize: '0.8125rem' },
+    overline: { fontSize: '0.8125rem' },
   },
   shape: {
     borderRadius: 8,

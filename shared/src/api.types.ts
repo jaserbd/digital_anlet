@@ -759,3 +759,76 @@ export interface CognitiveActivitySummaryDto {
   averageFinalScore: number | null;
   sampleSize: number;
 }
+
+// Target levels and gap (PRE_CONSULTANT_PLAN.md M1). Levels are 1-4: the questionnaires end at 4.
+export interface TargetDto {
+  level: number;
+  year: number | null;
+}
+
+export interface NatCoTargetDto {
+  opCoId: string;
+  opCoName: string;
+  country: string;
+  // The NatCo's own target; null = it follows the organization's.
+  target: TargetDto | null;
+}
+
+export interface OrganizationTargetsDto {
+  questionnaireCode: string;
+  organizationName: string;
+  target: TargetDto | null;
+  natCos: NatCoTargetDto[];
+}
+
+export interface UpdateTargetsDto {
+  questionnaireCode: string;
+  target: TargetDto | null;
+  natCos: { opCoId: string; target: TargetDto | null }[];
+}
+
+export interface GapQuestionDto {
+  questionId: string;
+  // Average level over sub-scenarios (by weight) and responses; null when nobody answered.
+  todayLevel: number | null;
+  // The target, or the question's own top level when that is lower.
+  targetLevel: number;
+  // How much the final score rises if only this question reaches its target.
+  scoreEffect: number;
+  // The most frequent answer below the target; null when there is none.
+  todayOption: AnswerOption | null;
+  neededOption: AnswerOption;
+}
+
+export interface GapDto {
+  targetLevel: number;
+  todayScore: number;
+  gap: number;
+  // Biggest score effect first.
+  questions: GapQuestionDto[];
+}
+
+export interface ResponseGapDto {
+  // Null until the person has submitted, so it can't influence their answers.
+  officialTarget: TargetDto | null;
+  expectedLevel: number | null;
+  // Against the official target, else the person's own expectation; null without either.
+  gap: GapDto | null;
+}
+
+export interface NatCoGapDto {
+  opCoId: string | null;
+  opCoName: string | null;
+  submittedCount: number;
+  todayScore: number | null;
+  target: TargetDto | null;
+}
+
+export interface OrganizationGapDto {
+  questionnaireCode: string;
+  target: TargetDto | null;
+  submittedCount: number;
+  todayScore: number | null;
+  gap: GapDto | null;
+  natCos: NatCoGapDto[];
+}

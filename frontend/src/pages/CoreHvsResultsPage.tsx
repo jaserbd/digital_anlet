@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { MemberPicker } from '../components/PageTabs';
 import Box from '@mui/material/Box';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -11,9 +13,7 @@ import { CoreDomainSummary } from '../components/CoreDomainSummary';
 import { QuestionnaireResultDetail } from '../components/QuestionnaireResultDetail';
 import { PageLoading } from '../components/Loading';
 
-// One HVS-group member's detail section — a SUBMITTED response gets the full
-// QuestionnaireResultDetail; an IN_PROGRESS one is simply omitted from the detail (no
-// duplicate "start this" link — CoreDomainSummary, above, already offers that).
+// One member's result, or a line saying it isn't submitted (CoreDomainSummary, above, links to it).
 function CoreHvsMemberDetail({ questionnaireCode }: { questionnaireCode: string }) {
   const questionnaireQuery = useQuery({
     queryKey: ['questionnaire', questionnaireCode],
@@ -35,22 +35,15 @@ function CoreHvsMemberDetail({ questionnaireCode }: { questionnaireCode: string 
   if (!questionnaireQuery.data || !responseQuery.data) {
     return null;
   }
-  if (responseQuery.data.status !== 'SUBMITTED' || !resultQuery.data) {
-    return null;
+  if (responseQuery.data.status !== 'SUBMITTED') {
+    return <Typography color="text.secondary">You haven&apos;t submitted this assessment yet.</Typography>;
+  }
+  if (!resultQuery.data) {
+    return resultQuery.isError ? <Typography>The result couldn&apos;t be loaded.</Typography> : <PageLoading />;
   }
 
   return (
-    // A heading, not a SectionCard: the detail is itself a stack of cards.
-    <Box sx={{ mt: 4 }}>
-      <Typography variant="h5" sx={{ mb: 2 }}>
-        {questionnaireQuery.data.name} — detail
-      </Typography>
-      <QuestionnaireResultDetail
-        questionnaire={questionnaireQuery.data}
-        response={responseQuery.data}
-        result={resultQuery.data}
-      />
-    </Box>
+    <QuestionnaireResultDetail questionnaire={questionnaireQuery.data} response={responseQuery.data} result={resultQuery.data} />
   );
 }
 
@@ -66,12 +59,22 @@ export function CoreHvsResultsPage() {
   const hvsEntriesQuery = useQuery({ queryKey: ['hvs-entries'], queryFn: questionnaireApi.listHvsEntries });
   const entry = hvsEntriesQuery.data?.find((e) => e.key === groupCode && e.kind === 'group');
 
-  if (hvsEntriesQuery.isLoading) {
+  const questionnairesQuery = useQuery({ queryKey: ['questionnaires'], queryFn: questionnaireApi.list });
+  const summaryQuery = useQuery({ queryKey: ['core-domain-summary'], queryFn: responsesApi.getCoreDomainSummary });
+  const [chosenMember, setChosenMember] = useState<string | null>(null);
+
+  if (hvsEntriesQuery.isLoading || summaryQuery.isLoading) {
     return <PageLoading />;
   }
   if (!entry) {
     return <Typography color="text.secondary">This HVS group wasn&apos;t found.</Typography>;
   }
+
+  // Opens on the half that has a result when only Stability was submitted.
+  const summary = summaryQuery.data;
+  const submittedCode = summary && !summary.faultManagement && summary.stability ? summary.stabilityQuestionnaireCode : undefined;
+  const memberCode =
+    entry.questionnaireCodes.find((c) => c === (chosenMember ?? submittedCode)) ?? entry.questionnaireCodes[0]!;
 
   return (
     <PageShell title={entry.name} maxWidth={1400}>
@@ -81,9 +84,14 @@ export function CoreHvsResultsPage() {
 
       <CoreDomainSummary />
 
-      {entry.questionnaireCodes.map((code) => (
-        <CoreHvsMemberDetail key={code} questionnaireCode={code} />
-      ))}
+      <Box sx={{ mt: 4 }}>
+        <MemberPicker
+          members={(questionnairesQuery.data ?? []).filter((q) => entry.questionnaireCodes.includes(q.code))}
+          value={memberCode}
+          onChange={setChosenMember}
+        />
+        <CoreHvsMemberDetail key={memberCode} questionnaireCode={memberCode} />
+      </Box>
 
       <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
         Haven&apos;t started one of these yet?{' '}

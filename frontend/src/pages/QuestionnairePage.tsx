@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AnswerOption, KeiAnswerDto } from '@anlet/shared';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
+import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -13,6 +14,8 @@ import AccordionDetails from '@mui/material/AccordionDetails';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { responsesApi } from '../api/responsesApi';
+import { responseGapQueryKey, targetsApi } from '../api/targetsApi';
+import { ExpectationPicker } from '../components/PersonalGap';
 import { ApiError } from '../api/client';
 import { QuestionCard } from '../components/QuestionCard';
 import { PreviousAnswer } from '../components/PreviousAnswer';
@@ -35,6 +38,7 @@ function answerKey(questionId: string, subScenarioId: string) {
 
 export function QuestionnairePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { code } = useParams<{ code: string }>();
   const questionnaireCode = code!;
@@ -131,9 +135,21 @@ export function QuestionnairePage() {
   });
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // The person's own expected level (PRE_CONSULTANT_PLAN.md M1); the official target stays hidden here.
+  const responseId = responseQuery.data?.id;
+  const expectationQuery = useQuery({
+    queryKey: responseGapQueryKey(responseId ?? ''),
+    queryFn: () => targetsApi.getResponseGap(responseId!),
+    enabled: !!responseId,
+  });
+
   const submitMutation = useMutation({
     mutationFn: () => responsesApi.submit(responseQuery.data!.id),
-    onSuccess: () => navigate(`/results/${responseQuery.data!.id}`),
+    onSuccess: () => {
+      // The gap cached while answering has no official target yet.
+      queryClient.removeQueries({ queryKey: responseGapQueryKey(responseQuery.data!.id) });
+      navigate(`/results/${responseQuery.data!.id}`);
+    },
     onError: (err) => {
       setSubmitError(
         err instanceof ApiError && err.status === 422
@@ -439,6 +455,11 @@ export function QuestionnairePage() {
             </Typography>
           </AccordionDetails>
         </Accordion>
+      )}
+      {stepIndex === 0 && expectationQuery.data && (
+        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+          <ExpectationPicker responseId={responseQuery.data.id} value={expectationQuery.data.expectedLevel} />
+        </Paper>
       )}
       {/* Done = answered or covered by a comment, i.e. what still blocks Submit is the rest. */}
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 0.75 }}>

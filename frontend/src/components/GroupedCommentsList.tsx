@@ -1,3 +1,4 @@
+import Typography from '@mui/material/Typography';
 import type { QuestionDto, SubScenarioDto } from '@anlet/shared';
 import { formatQuestionLabel, groupByCognitiveActivity } from '../lib/cognitiveActivity';
 
@@ -60,7 +61,7 @@ export function GroupedCommentsList({
     .filter((group) => group.questions.length > 0);
 
   if (groups.length === 0) {
-    return <p style={{ color: '#666' }}>{emptyMessage}</p>;
+    return <p style={{ color: '#666666' }}>{emptyMessage}</p>;
   }
 
   function subScenarioNames(ids: string[]): string[] {
@@ -84,7 +85,7 @@ export function GroupedCommentsList({
   return (
     <div>
       {(domain || hvs) && (
-        <p style={{ color: '#666', fontSize: '0.9em' }}>
+        <p style={{ color: '#666666', fontSize: '0.9rem' }}>
           {domain && <>Domain: {domain}</>}
           {domain && hvs && ' · '}
           {hvs && <>HVS: {hvs}</>}
@@ -92,7 +93,9 @@ export function GroupedCommentsList({
       )}
       {groups.map((group) => (
         <section key={group.name} style={{ marginBottom: '1.25rem' }}>
-          <h3 style={{ marginBottom: '0.5rem' }}>{group.name}</h3>
+          <Typography component="h3" variant="subtitle1" sx={{ mb: 1 }}>
+            {group.name}
+          </Typography>
           {group.questions.map((q) => (
             <div key={q.id} style={{ marginBottom: '0.75rem' }}>
               <strong>{formatQuestionLabel(q)}</strong>
@@ -100,7 +103,7 @@ export function GroupedCommentsList({
                 {commentsByQuestionId.get(q.id)!.map((c, i) => (
                   <li key={`${c.questionId}:${i}`} style={{ marginBottom: '0.5rem' }}>
                     {c.respondent && (
-                      <div style={{ fontSize: '0.85em', color: '#666' }}>
+                      <div style={{ fontSize: '0.9rem', color: '#666666' }}>
                         {c.respondent.email}
                         {c.respondent.opCoName && ` · ${c.respondent.opCoName}`}
                         {c.respondent.country && ` (${c.respondent.country})`}
@@ -108,7 +111,7 @@ export function GroupedCommentsList({
                         {c.respondent.designation && ` · ${c.respondent.designation}`}
                       </div>
                     )}
-                    <div style={{ fontSize: '0.85em', color: '#666' }}>
+                    <div style={{ fontSize: '0.9rem', color: '#666666' }}>
                       Sub Scenario: {formatSubScenarioTags(c)}
                     </div>
                     <p style={{ whiteSpace: 'pre-wrap', margin: '0.25rem 0 0' }}>{c.commentText}</p>

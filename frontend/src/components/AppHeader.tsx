@@ -17,6 +17,7 @@ import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import InsightsOutlinedIcon from '@mui/icons-material/InsightsOutlined';
 import EditNoteOutlinedIcon from '@mui/icons-material/EditNoteOutlined';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
+import TrackChangesIcon from '@mui/icons-material/TrackChanges';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useAuth } from '../context/AuthContext';
 import { ContextSwitcher } from './ContextSwitcher';
@@ -151,6 +152,12 @@ export function AppHeader({ title }: AppHeaderProps) {
           )}
           {(user?.role === 'EXECUTIVE' || user?.role === 'PROJECT_ADMIN') && (
             <NavLink to="/domains" icon={<EditNoteOutlinedIcon fontSize="small" />} label="Answer as user" />
+          )}
+          {/* Not on phones, where the bar is full: the dashboard's own button leads there. */}
+          {(user?.role === 'EXECUTIVE' || user?.role === 'PROJECT_ADMIN') && (
+            <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+              <NavLink to="/targets" icon={<TrackChangesIcon fontSize="small" />} label="Targets" />
+            </Box>
           )}
           {user && <NavLink to={resultsHref} icon={<InsightsOutlinedIcon fontSize="small" />} label="Results" />}
           {user && <UserMenu email={user.email} onLogout={() => void logout()} />}

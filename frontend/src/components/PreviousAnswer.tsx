@@ -23,8 +23,8 @@ export function PreviousAnswer({
   return (
     <details style={{ margin: '0 0 1rem', border: '1px solid #ddd', borderRadius: 4, padding: '0.4rem 0.6rem' }}>
       <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Your answer in the previous version ({versionLabel})</summary>
-      <div style={{ fontSize: '0.9em' }}>
-        <p style={{ whiteSpace: 'pre-wrap', color: '#666' }}>{previous.previousQuestionText}</p>
+      <div style={{ fontSize: '0.9rem' }}>
+        <p style={{ whiteSpace: 'pre-wrap', color: '#666666' }}>{previous.previousQuestionText}</p>
         <ul style={{ paddingLeft: '1.2rem' }}>
           {[...byOption].sort(([a], [b]) => a.localeCompare(b)).map(([option, { text, names }]) => (
             <li key={option} style={{ marginBottom: '0.4rem' }}>

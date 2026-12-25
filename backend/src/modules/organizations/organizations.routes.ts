@@ -12,6 +12,7 @@ import {
   getOpCoBenchmarkingSummaryHandler,
   getOrganizationQuestionnaireSummaryHandler,
 } from '../insights/insights.controller';
+import { getOrganizationGapHandler, getTargetsHandler, updateTargetsHandler } from '../targets/targets.controller';
 import { createOrganizationHandler, deleteOrganizationHandler, listOrganizationsHandler } from './organizations.controller';
 
 // Per-route middleware (not router.use(...)) deliberately — a blanket router-level
@@ -87,3 +88,9 @@ organizationsRouter.get(
   requireRole('EXECUTIVE', 'PROJECT_ADMIN', 'ADMIN'),
   asyncHandler(getCognitiveActivitySummaryHandler),
 );
+
+// Target levels and gap (PRE_CONSULTANT_PLAN.md M1).
+const DASHBOARD_ROLES = ['EXECUTIVE', 'PROJECT_ADMIN', 'ADMIN'] as const;
+organizationsRouter.get('/:orgId/targets', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(getTargetsHandler));
+organizationsRouter.put('/:orgId/targets', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(updateTargetsHandler));
+organizationsRouter.get('/:orgId/gap', authenticate, requireRole(...DASHBOARD_ROLES), asyncHandler(getOrganizationGapHandler));

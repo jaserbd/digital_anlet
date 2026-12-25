@@ -17,7 +17,7 @@ import {
 // The (organization, project) a dashboard request looks at (PROJECTS_V2_PLAN.md): Executives and
 // Project Admins always see their active membership's project; Application Admins choose it with
 // the `projectId` query param (absent = the organization's memberships outside projects).
-function insightsScope(req: Request, organizationId: string): InsightsScope {
+export function insightsScope(req: Request, organizationId: string): InsightsScope {
   const projectId = req.user!.role === 'ADMIN' ? optionalProjectId(req.query.projectId) : req.user!.projectId;
   return { organizationId, projectId };
 }

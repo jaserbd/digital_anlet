@@ -38,7 +38,7 @@ function NoteBox({ text }: { text: string }) {
         borderRadius: 4,
         color: QUESTION_COLORS.noteText,
         fontStyle: 'italic',
-        fontSize: '0.88rem',
+        fontSize: '0.9rem',
         lineHeight: 1.45,
       }}
     >
@@ -60,7 +60,7 @@ export function OptionBadge({ option, criteria, selected = false }: { option: st
         background: selected ? QUESTION_COLORS.selected : QUESTION_COLORS.badge,
         color: '#ffffff',
         fontWeight: 700,
-        fontSize: '0.8rem',
+        fontSize: '0.8125rem',
         lineHeight: 1.6,
         fontStyle: 'normal',
       }}

@@ -1,12 +1,12 @@
 import { exportCode } from '../lib/versions';
 import { useState } from 'react';
-import type { QuestionnaireDto, ResponseDto, ScoreResultDto } from '@anlet/shared';
+import { useQuery } from '@tanstack/react-query';
+import type { GapDto, QuestionnaireDto, ResponseDto, ScoreResultDto } from '@anlet/shared';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
 import { SectionCard } from './SectionCard';
-import { ScoreSummary } from './ScoreSummary';
 import { ScoreBreakdownTable } from './ScoreBreakdownTable';
 import { E2EChecklistTable } from './E2EChecklistTable';
 import { GroupedCommentsList } from './GroupedCommentsList';
@@ -16,8 +16,15 @@ import { buildCognitiveActivityPdfSections } from '../lib/pdfSections';
 import { exportSectionsToPdf, type PdfSection } from '../lib/exportPdf';
 import { formatSubScenarioLabel } from '../lib/subScenarioCategories';
 import { questionPdfLines } from '../lib/questionText';
+import { SectionNote } from './SectionNote';
 import { KeiResultsTable } from './KeiResultsTable';
 import { buildKeiResultsPdfSection } from '../lib/kei';
+import { responseGapQueryKey, targetsApi } from '../api/targetsApi';
+import { buildGapPdfSections } from '../lib/gap';
+import { InlineLoading } from './Loading';
+import { PersonalGap } from './PersonalGap';
+import { PageTabs, type PageTab } from './PageTabs';
+import Alert from '@mui/material/Alert';
 import { withReviewTag } from '../lib/inReview';
 
 // Builds the PDF export's content (MANAGEMENT_VIEW.md item 1) purely from data already on
@@ -30,6 +37,7 @@ async function buildPdfSections(
   questionnaire: QuestionnaireDto,
   response: ResponseDto,
   result: ScoreResultDto,
+  gap: GapDto | null,
 ): Promise<PdfSection[]> {
   const sections: PdfSection[] = [
     {
@@ -42,7 +50,11 @@ async function buildPdfSections(
       ],
     },
     // The same spider diagram as at the top of the page (EXECUTIVE_FEEDBACK_PLAN.md).
-    ...(await buildCognitiveActivityPdfSections(computeCognitiveActivityAverages(questionnaire.questions, result.questionScores), [])),
+    ...(await buildCognitiveActivityPdfSections(
+      computeCognitiveActivityAverages(questionnaire.questions, result.questionScores),
+      [],
+    )),
+    ...(gap ? buildGapPdfSections(gap, questionnaire) : []),
   ];
 
   if (questionnaire.guidelineText) {
@@ -96,9 +108,7 @@ async function buildPdfSections(
   });
 
   if (questionnaire.effectivenessIndicators.length > 0) {
-    sections.push(
-      buildKeiResultsPdfSection(questionnaire.effectivenessIndicators, response.keiAnswers, result.keiScore),
-    );
+    sections.push(buildKeiResultsPdfSection(questionnaire.effectivenessIndicators, response.keiAnswers, result.keiScore));
   }
 
   if (questionnaire.hasE2ECheck) {
@@ -161,6 +171,13 @@ export function QuestionnaireResultDetail({
 }) {
   const hasKeis = questionnaire.effectivenessIndicators.length > 0;
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [chosenTab, setTab] = useState<string | null>(null);
+  const gapQuery = useQuery({
+    queryKey: responseGapQueryKey(response.id),
+    queryFn: () => targetsApi.getResponseGap(response.id),
+  });
+  // Without a target there is no gap to show, so the page opens on the score itself.
+  const tab = chosenTab ?? (gapQuery.isLoading || gapQuery.data?.gap ? 'gap' : 'score');
 
   async function handleExportPdf() {
     if (isGeneratingPdf) return;
@@ -169,85 +186,106 @@ export function QuestionnaireResultDetail({
       exportSectionsToPdf(
         `${exportCode(questionnaire)}-results`,
         `${questionnaire.name} — Results`,
-        await buildPdfSections(questionnaire, response, result),
+        await buildPdfSections(questionnaire, response, result, gapQuery.data?.gap ?? null),
       );
     } finally {
       setIsGeneratingPdf(false);
     }
   }
 
-  return (
-    <>
-      {/* Score card (ONBOARDING_SECURITY_PLAN.md Phase 5): the headline score(s) beside the
-          Cognitive Activity spider chart, instead of the score appearing twice. */}
-      <SectionCard collapsible={false}>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 6, rowGap: 2 }}>
-          <Box sx={{ flex: '0 1 280px' }}>
-            <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.08em' }}>
-              {hasKeis ? 'Capability score' : 'Your score'}
-            </Typography>
-            <Typography sx={{ fontSize: '3rem', lineHeight: 1.1, fontWeight: 800, color: 'primary.main' }}>
-              {result.finalScore.toFixed(2)}
-              <Typography component="span" sx={{ fontSize: '1.1rem', fontWeight: 600, ml: 0.75 }} color="text.secondary">
-                / 4
-              </Typography>
-            </Typography>
-            <LinearProgress
-              variant="determinate"
-              value={(result.finalScore / 4) * 100}
-              sx={{ mt: 1, mb: 2, maxWidth: 260 }}
-              aria-label="Score out of 4"
-            />
-            {/* The Effective Indicator (KEI) score is a separate measure, never blended into
-                the capability score above (NEW_HVS_PLAN.md Phase B). */}
-            {hasKeis && (
-              <Box sx={{ mb: 2 }}>
-                <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: '0.08em' }}>
-                  Effective indicator score
+  const tabs: PageTab[] = [
+    {
+      key: 'gap',
+      label: 'Gap',
+      content: gapQuery.data ? (
+        <PersonalGap responseId={response.id} questionnaire={questionnaire} data={gapQuery.data} />
+      ) : gapQuery.isError ? (
+        <Alert severity="error">The gap couldn&apos;t be loaded. Your score is under Score.</Alert>
+      ) : (
+        <InlineLoading />
+      ),
+    },
+    {
+      key: 'score',
+      label: 'Score',
+      content: (
+        <>
+          <SectionCard collapsible={false}>
+            <Box
+              sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 6, rowGap: 2 }}
+            >
+              <Box sx={{ flex: '0 1 280px', textAlign: 'center' }}>
+                <Typography variant="subtitle1">
+                  {hasKeis ? 'Capability score' : 'Your score'}
                 </Typography>
-                <Typography sx={{ fontSize: '1.75rem', lineHeight: 1.1, fontWeight: 800 }}>
-                  {result.keiScore != null ? result.keiScore.toFixed(2) : '—'}
-                  <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 600, ml: 0.75 }} color="text.secondary">
+                <Typography variant="h3" component="div" color="primary">
+                  {result.finalScore.toFixed(2)}
+                  <Typography component="span" sx={{ fontWeight: 600, ml: 0.75 }} color="text.secondary">
                     / 4
                   </Typography>
                 </Typography>
+                <LinearProgress
+                  variant="determinate"
+                  value={(result.finalScore / 4) * 100}
+                  sx={{ mt: 1, mb: 2, maxWidth: 260, mx: 'auto' }}
+                  aria-label="Score out of 4"
+                />
+                {/* The Effective Indicator (KEI) score is a separate measure, never blended into
+                the capability score above (NEW_HVS_PLAN.md Phase B). */}
+                {hasKeis && (
+                  <Box sx={{ mb: 2 }}>
+                    <Typography variant="subtitle1">
+                      Effective indicator score
+                    </Typography>
+                    <Typography variant="h4" component="div">
+                      {result.keiScore != null ? result.keiScore.toFixed(2) : '—'}
+                      <Typography component="span" sx={{ fontWeight: 600, ml: 0.75 }} color="text.secondary">
+                        / 4
+                      </Typography>
+                    </Typography>
+                  </Box>
+                )}
+                <Button variant="outlined" onClick={handleExportPdf} disabled={isGeneratingPdf || gapQuery.isLoading}>
+                  {isGeneratingPdf ? 'Generating PDF…' : 'Export to PDF'}
+                </Button>
               </Box>
-            )}
-            <Button variant="outlined" onClick={handleExportPdf} disabled={isGeneratingPdf}>
-              {isGeneratingPdf ? 'Generating PDF…' : 'Export to PDF'}
-            </Button>
-          </Box>
-          <Box sx={{ flex: '1 1 340px', maxWidth: 480 }}>
-            <PersonalCognitiveActivityRadar questions={questionnaire.questions} questionScores={result.questionScores} />
-          </Box>
-        </Box>
-      </SectionCard>
-
-      <SectionCard title="Score breakdown" collapseKey={`${questionnaire.code}:Score breakdown`}>
-        <ScoreBreakdownTable
-          questions={questionnaire.questions}
-          subScenarios={questionnaire.subScenarios}
-          questionScores={result.questionScores}
-        />
-      </SectionCard>
-
-      <SectionCard title="Sub-scenario summary" collapseKey={`${questionnaire.code}:Sub-scenario summary`}>
-        <ScoreSummary
-          finalScore={result.finalScore}
-          subScenarios={questionnaire.subScenarios}
-          subScenarioScores={result.subScenarioScores}
-          hideFinalScore
-        />
-      </SectionCard>
-
-      {hasKeis && (
-        <SectionCard title="Key Effectiveness Indicators" collapseKey={`${questionnaire.code}:Key Effectiveness Indicators`}>
+              <Box sx={{ flex: '1 1 340px', maxWidth: 560 }}>
+                <PersonalCognitiveActivityRadar questions={questionnaire.questions} questionScores={result.questionScores} />
+              </Box>
+            </Box>
+          </SectionCard>
+          <SectionCard centered title="Score breakdown" collapseKey={`${questionnaire.code}:Score breakdown`}>
+            <ScoreBreakdownTable
+              questions={questionnaire.questions}
+              subScenarios={questionnaire.subScenarios}
+              questionScores={result.questionScores}
+              subScenarioScores={result.subScenarioScores}
+            />
+          </SectionCard>
+        </>
+      ),
+    },
+  ];
+  if (hasKeis) {
+    tabs.push({
+      key: 'indicators',
+      label: 'Indicators',
+      single: true,
+      content: (
+        <SectionCard centered title="Key Effectiveness Indicators" collapseKey={`${questionnaire.code}:Key Effectiveness Indicators`}>
+          <SectionNote kind="indicators" />
           <KeiResultsTable indicators={questionnaire.effectivenessIndicators} answers={response.keiAnswers} />
         </SectionCard>
-      )}
-
-      {questionnaire.hasE2ECheck && (
-        <SectionCard title="E2E automation checklist" collapseKey={`${questionnaire.code}:E2E automation checklist`}>
+      ),
+    });
+  }
+  if (questionnaire.hasE2ECheck) {
+    tabs.push({
+      key: 'automation',
+      label: 'Automation',
+      single: true,
+      content: (
+        <SectionCard centered title="E2E automation checklist" collapseKey={`${questionnaire.code}:E2E automation checklist`}>
           <E2EChecklistTable
             questions={questionnaire.questions}
             subScenarios={questionnaire.subScenarios}
@@ -256,10 +294,16 @@ export function QuestionnaireResultDetail({
             e2eAutomationRate={result.e2eAutomationRate}
           />
         </SectionCard>
-      )}
-
-      {response.comments.length > 0 && (
-        <SectionCard title="Your comments" collapseKey={`${questionnaire.code}:Your comments`}>
+      ),
+    });
+  }
+  if (response.comments.length > 0) {
+    tabs.push({
+      key: 'comments',
+      label: 'Comments',
+      single: true,
+      content: (
+        <SectionCard centered title="Your comments" collapseKey={`${questionnaire.code}:Your comments`}>
           <GroupedCommentsList
             questions={questionnaire.questions}
             subScenarios={questionnaire.subScenarios}
@@ -268,7 +312,8 @@ export function QuestionnaireResultDetail({
             hvs={withReviewTag(questionnaire.hvsCategory, questionnaire.inReview)}
           />
         </SectionCard>
-      )}
-    </>
-  );
+      ),
+    });
+  }
+  return <PageTabs tabs={tabs} value={tab} onChange={setTab} />;
 }

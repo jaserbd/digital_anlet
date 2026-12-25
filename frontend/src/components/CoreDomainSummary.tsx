@@ -1,6 +1,11 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import { responsesApi } from '../api/responsesApi';
+import { LevelTiles } from './GapView';
+import { SectionCard } from './SectionCard';
 
 // `questionnaireCode`: hides the section unless it is one of the two halves of the Core Domain
 // score (Fault Management + Stability) — other Core questionnaires (e.g. Core Change Management
@@ -29,38 +34,32 @@ export function CoreDomainSummary({ questionnaireCode }: { questionnaireCode?: s
     return null;
   }
 
+  const missing = [
+    ...(faultManagement == null ? [{ code: faultManagementQuestionnaireCode, name: 'Core Fault Management' }] : []),
+    ...(stability == null ? [{ code: stabilityQuestionnaireCode, name: 'Core Stability' }] : []),
+  ];
+  const tile = (value: number | null) => value?.toFixed(2) ?? '—';
   return (
-    <section style={{ marginTop: '2rem', padding: '1rem', border: '1px solid #ccc' }}>
-      <h2>Core Domain combined score</h2>
-      <p>Per the Core Domain guideline: final score = 50% Fault Management + 50% Stability.</p>
-      <ul>
-        <li>
-          Core Fault Management:{' '}
-          {faultManagement ? `${faultManagement.finalScore.toFixed(2)} / 4` : 'not yet completed'}
-        </li>
-        <li>Core Stability: {stability ? `${stability.finalScore.toFixed(2)} / 4` : 'not yet completed'}</li>
-      </ul>
-      {combinedScore != null ? (
-        <p style={{ fontSize: '1.5rem' }}>
-          Combined score: <strong>{combinedScore.toFixed(2)} / 4</strong>
-        </p>
-      ) : (
-        <p style={{ color: '#666' }}>
-          {faultManagement == null && (
-            <>
-              <Link to={`/questionnaire/${faultManagementQuestionnaireCode}`}>
-                Start the Core Fault Management assessment
-              </Link>{' '}
-            </>
-          )}
-          {stability == null && (
-            <Link to={`/questionnaire/${stabilityQuestionnaireCode}`}>
-              Start the Core Stability assessment
-            </Link>
-          )}{' '}
-          to see your combined score.
-        </p>
+    <SectionCard title="Core Domain combined score" collapsible={false} centered>
+      <LevelTiles
+        tiles={[
+          { label: 'Fault Management', value: tile(faultManagement?.finalScore ?? null) },
+          { label: 'Stability', value: tile(stability?.finalScore ?? null) },
+          { label: 'Combined', value: tile(combinedScore), highlight: true },
+        ]}
+      />
+      <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', mt: 1.5 }}>
+        Combined is half Fault Management and half Stability, as in the Core Domain guideline.
+      </Typography>
+      {missing.length > 0 && (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1.5, mt: 2 }}>
+          {missing.map((m) => (
+            <Button key={m.code} component={Link} to={`/questionnaire/${m.code}`} variant="outlined">
+              Open {m.name}
+            </Button>
+          ))}
+        </Box>
       )}
-    </section>
+    </SectionCard>
   );
 }

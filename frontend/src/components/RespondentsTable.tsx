@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography';
 import { SortableTable, type SortableTableColumn } from './SortableTable';
 import { ScoreBar } from './ScoreBar';
 import { ScoreBarChart } from './charts/ScoreBarChart';
+import { ContentBlock } from './ContentBlock';
 import { exportRowsToXlsx } from '../lib/exportXlsx';
 import { buildRespondentsSheet } from '../lib/sheetBuilders';
 
@@ -78,7 +79,7 @@ export function RespondentsTable({
           </Button>
         )}
       </Box>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5, textAlign: 'center' }}>
         Average score — all {respondents.length} respondent{respondents.length === 1 ? '' : 's'}:{' '}
         <strong>{overallAverage != null ? overallAverage.toFixed(2) : '—'}</strong>
         {isFiltered && (
@@ -89,7 +90,7 @@ export function RespondentsTable({
           </>
         )}
       </Typography>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
         <SortableTable
           columns={columns}
           rows={respondents}
@@ -97,10 +98,15 @@ export function RespondentsTable({
           onFilteredRowsChange={setVisibleRows}
           emptyMessage="No respondents in this organization yet."
         />
-        <ScoreBarChart
-          data={visibleRows.map((r) => ({ label: r.email, score: r.finalScore }))}
-          series={[{ key: 'score', name: 'Final score' }]}
-        />
+        {/* One bar would only repeat the table. */}
+        {visibleRows.filter((r) => r.finalScore != null).length > 1 && (
+          <ContentBlock title="Final score">
+            <ScoreBarChart
+              data={visibleRows.map((r) => ({ label: r.email, score: r.finalScore }))}
+              series={[{ key: 'score', name: 'Final score' }]}
+            />
+          </ContentBlock>
+        )}
       </div>
     </div>
   );

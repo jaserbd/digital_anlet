@@ -21,7 +21,7 @@ export interface RadarScoreChartRow {
 // questionnaire) gets a bar chart instead (ADMIN_3.md item 4).
 export const MIN_RADAR_AXES = 3;
 // Exported so the PDF chart capture sizes its off-screen box to the on-screen height.
-export const RADAR_CHART_HEIGHT = 340;
+export const RADAR_CHART_HEIGHT = 400;
 
 // Shared by PersonalCognitiveActivityRadar.tsx and AggregateCognitiveActivityRadar.tsx so the
 // radar-vs-bar-chart threshold lives in exactly one place.
@@ -33,6 +33,16 @@ export function CognitiveActivityChart({ axes }: { axes: RadarScoreChartRow[] })
       data={axes.map((a) => ({ label: a.axis, score: a.value }))}
       series={[{ key: 'score', name: 'Score' }]}
     />
+  );
+}
+
+// Level numbers beside the axis, upright; the outermost one would touch the activity's name.
+function LevelTick({ x, y, payload }: { x?: number; y?: number; payload?: { value: number } }) {
+  if (!payload || payload.value === 0 || payload.value === 4) return <g />;
+  return (
+    <text x={(x ?? 0) + 6} y={(y ?? 0) + 4} fill="#6b6966" fontSize={12}>
+      {payload.value}
+    </text>
   );
 }
 
@@ -51,9 +61,9 @@ export function RadarScoreChart({ data }: { data: RadarScoreChartRow[] }) {
   return (
     <div style={{ width: '100%', height: RADAR_CHART_HEIGHT, minWidth: 300 }}>
       <ResponsiveContainer width="100%" height="100%">
-        <RadarChart data={chartData} outerRadius="70%">
+        <RadarChart data={chartData} outerRadius="74%">
           <PolarGrid stroke="#e1e0d9" />
-          <PolarAngleAxis dataKey="axis" tick={{ fill: '#52514e', fontSize: 12 }} />
+          <PolarAngleAxis dataKey="axis" tick={{ fill: '#1c1c1c', fontSize: 14, fontWeight: 600 }} />
           {/* angle=90 matters beyond just where the spoke points: recharts' PolarRadiusAxis
               defaults angle to 0 and always rotates its tick text by (90 - angle) internally
               (see node_modules/recharts/lib/polar/PolarRadiusAxis.js), so leaving it unset
@@ -67,11 +77,11 @@ export function RadarScoreChart({ data }: { data: RadarScoreChartRow[] }) {
             domain={[0, 4]}
             tickCount={5}
             axisLine={false}
-            tick={{ fill: '#898781', fontSize: 11 }}
+            tick={<LevelTick />}
           />
           <Tooltip
             formatter={(value) => (typeof value === 'number' ? value.toFixed(2) : String(value ?? '—'))}
-            contentStyle={{ fontSize: 12, borderRadius: 4, border: '1px solid #e1e0d9' }}
+            contentStyle={{ fontSize: 13, borderRadius: 4, border: '1px solid #e1e0d9' }}
           />
           <Radar
             dataKey="value"

@@ -42,6 +42,7 @@ model Project {
   questionnaires ProjectQuestionnaire[]
   memberships    Membership[]
   settings       QuestionnaireProjectSetting[]
+  targets        Target[]
 }
 
 model ProjectOrganization {
@@ -94,6 +95,7 @@ model Organization {
   opCos                    OpCo[]
   questionnaireOrgSettings QuestionnaireOrgSetting[]
   referenceListEntries     ReferenceListEntry[]
+  targets                  Target[]
 }
 
 enum ReferenceListCategory {
@@ -138,6 +140,7 @@ model OpCo {
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   memberships Membership[]
+  targets     Target[]
 
   @@unique([organizationId, name])
 }
@@ -167,7 +170,7 @@ model User {
 
   // Set when the person redeems an emailed welcome or password reset link — proof the address
   // reaches them (ONBOARDING_SECURITY_PLAN.md Phase 3). Null = never confirmed.
-  emailVerifiedAt DateTime?
+  emailVerifiedAt   DateTime?
   // Security hardening (ONBOARDING_SECURITY_PLAN.md Phase 6). Sessions issued before the last
   // password change are refused (lib/userContext.ts); repeated failed sign-ins pause the account
   // (auth.service.ts login).
@@ -386,11 +389,14 @@ model Question {
 }
 
 model QuestionnaireResponse {
-  id          String         @id @default(cuid())
-  status      ResponseStatus @default(IN_PROGRESS)
-  submittedAt DateTime?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id            String         @id @default(cuid())
+  status        ResponseStatus @default(IN_PROGRESS)
+  submittedAt   DateTime?
+  // The level (1-4) this person expects — their own view, never mixed with the official Target
+  // (PRE_CONSULTANT_PLAN.md M1).
+  expectedLevel Int?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   userId String
   user   User   @relation(fields: [userId], references: [id])
@@ -587,4 +593,27 @@ model MailSettings {
   passwordEncrypted String
   updatedAt         DateTime @updatedAt
   updatedByEmail    String?
+}
+
+// The official target level of one assessment (PRE_CONSULTANT_PLAN.md M1), set by an Executive or
+// Project Admin for an organization in a project (null = outside projects). opCoId null = the whole
+// organization; a NatCo without its own row follows it. Tied to the questionnaire family, so it
+// survives a move to a newer version. Unique with NULLS NOT DISTINCT (see the migration), so look
+// rows up with findFirst/findMany, never the compound unique.
+model Target {
+  id        String   @id @default(cuid())
+  family    String
+  level     Int
+  year      Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  opCoId         String?
+  opCo           OpCo?        @relation(fields: [opCoId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, projectId, opCoId, family])
 }

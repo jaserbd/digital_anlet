@@ -78,7 +78,7 @@ export function KeiCard({ indicator, ordinal, answer, onChange }: KeiCardProps) 
             checked={!local.selectedOption}
             onChange={() => update({ ...local, selectedOption: null }, true)}
           />
-          <span style={{ color: '#666' }}>No answer</span>
+          <span style={{ color: '#666666' }}>No answer</span>
         </label>
         {indicator.options.map((opt) => (
           <OptionCard
@@ -101,7 +101,7 @@ export function KeiCard({ indicator, ordinal, answer, onChange }: KeiCardProps) 
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginTop: '0.75rem' }}>
         <label style={{ flex: '0 1 14rem' }}>
-          Measured value <span style={{ color: '#666', fontSize: '0.85em' }}>(optional)</span>
+          Measured value <span style={{ color: '#666666', fontSize: '0.9rem' }}>(optional)</span>
           <input
             type="text"
             value={local.indicatorValue ?? ''}
@@ -124,7 +124,7 @@ export function KeiCard({ indicator, ordinal, answer, onChange }: KeiCardProps) 
         </label>
       </div>
       {!covered && (
-        <p style={{ margin: '0.5rem 0 0', fontSize: '0.85em', color: '#b8860b' }}>
+        <p style={{ margin: '0.5rem 0 0', fontSize: '0.9rem', color: '#b8860b' }}>
           Pick an option, or add a comment explaining why this indicator can&apos;t be answered.
         </p>
       )}

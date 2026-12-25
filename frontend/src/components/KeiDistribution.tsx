@@ -24,7 +24,7 @@ import {
   type KeiBucket,
 } from '../lib/keiDistribution';
 
-const SKIPPED_COLOR = '#777';
+const SKIPPED_COLOR = '#666666';
 
 // Executive / Admin view of submitted Key Effectiveness Indicator answers (NEW_HVS_PLAN.md
 // Phase B) — the KEI analogue of AnswerDistributionDrilldown: per-indicator option counts

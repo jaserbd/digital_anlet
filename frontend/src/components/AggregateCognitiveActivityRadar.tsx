@@ -7,7 +7,8 @@ import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { opCoApi } from '../api/opCoApi';
 import { insightsApi } from '../api/insightsApi';
-import { CognitiveActivityChart } from './charts/RadarScoreChart';
+import { CognitiveActivityChart, type RadarScoreChartRow } from './charts/RadarScoreChart';
+import { ScoreBar } from './ScoreBar';
 import {
   cognitiveActivitySummaryQueryKey,
   NO_COGNITIVE_ACTIVITY_FILTERS,
@@ -71,8 +72,8 @@ export function AggregateCognitiveActivityRadar({
   });
 
   return (
-    <Box sx={{ mb: 3 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 1 }}>
+    <Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 2, mb: 3 }}>
         {organizationSwitcher && (
           <TextField
             select
@@ -96,6 +97,7 @@ export function AggregateCognitiveActivityRadar({
           value={opCoId}
           onChange={(e) => setOpCoId(e.target.value)}
           sx={{ minWidth: 180 }}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
         >
           <MenuItem value="">All NatCos</MenuItem>
           {(opCosQuery.data ?? []).map((o) => (
@@ -111,6 +113,7 @@ export function AggregateCognitiveActivityRadar({
           value={country}
           onChange={(e) => setCountry(e.target.value)}
           sx={{ minWidth: 180 }}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
         >
           <MenuItem value="">All countries</MenuItem>
           {countries.map((c) => (
@@ -124,24 +127,57 @@ export function AggregateCognitiveActivityRadar({
       {summaryQuery.isLoading ? (
         <InlineLoading />
       ) : !summaryQuery.data || summaryQuery.data.sampleSize === 0 ? (
-        <Typography color="text.secondary">No submitted responses match this filter yet.</Typography>
+        <Typography color="text.secondary" sx={{ textAlign: 'center' }}>No submitted responses match this filter yet.</Typography>
       ) : (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
-          <Box sx={{ flex: '1 1 380px', maxWidth: 520 }}>
-            <CognitiveActivityChart
-              axes={summaryQuery.data.activities
-                .filter((a) => a.averageScore != null)
-                .map((a) => ({ axis: a.cognitiveActivity, value: a.averageScore }))}
-            />
-          </Box>
-          <Typography sx={{ fontSize: '1.875rem' }}>
-            {summaryQuery.data.averageFinalScore?.toFixed(2) ?? '—'}{' '}
-            <Typography component="span" sx={{ fontSize: '0.9rem' }} color="text.secondary">
-              / 4 average ({summaryQuery.data.sampleSize} submitted)
+        <ActivityScores
+          axes={summaryQuery.data.activities
+            .filter((a) => a.averageScore != null)
+            .map((a) => ({ axis: a.cognitiveActivity, value: a.averageScore }))}
+          average={summaryQuery.data.averageFinalScore}
+          sampleSize={summaryQuery.data.sampleSize}
+        />
+      )}
+    </Box>
+  );
+}
+
+/** The diagram with the same scores as numbers beside it. */
+function ActivityScores({ axes, average, sampleSize }: { axes: RadarScoreChartRow[]; average: number | null; sampleSize: number }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.3fr) minmax(0, 1fr)' },
+        alignItems: 'center',
+        gap: 4,
+        maxWidth: 1060,
+        mx: 'auto',
+      }}
+    >
+      <CognitiveActivityChart axes={axes} />
+      <Box>
+        <Box sx={{ bgcolor: '#faf6f8', borderRadius: 1.5, py: 2, px: 1, textAlign: 'center', mb: 2 }}>
+          <Typography variant="subtitle1">Average score</Typography>
+          <Typography variant="h3" component="div" color="primary">
+            {average?.toFixed(2) ?? '—'}
+            <Typography component="span" color="text.secondary" sx={{ fontWeight: 600, ml: 0.75 }}>
+              / 4
             </Typography>
           </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {sampleSize} submitted
+          </Typography>
         </Box>
-      )}
+        {axes.map((a) => (
+          <Box
+            key={a.axis}
+            sx={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 2, py: 1.1, px: 1, borderTop: '1px solid #ebe4e8' }}
+          >
+            <Typography sx={{ fontWeight: 600 }}>{a.axis}</Typography>
+            <ScoreBar value={a.value} />
+          </Box>
+        ))}
+      </Box>
     </Box>
   );
 }

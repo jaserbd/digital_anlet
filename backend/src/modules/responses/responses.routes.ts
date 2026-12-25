@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../../lib/asyncHandler';
 import { authenticate } from '../../middleware/auth';
+import { getResponseGapHandler, setExpectationHandler } from '../targets/targets.controller';
 import {
   createResponseHandler,
   deleteAnswerHandler,
@@ -30,3 +31,5 @@ responsesRouter.put('/:id/comments', asyncHandler(upsertCommentHandler));
 responsesRouter.put('/:id/kei', asyncHandler(upsertKeiHandler));
 responsesRouter.post('/:id/submit', asyncHandler(submitResponseHandler));
 responsesRouter.get('/:id/result', asyncHandler(getResultHandler));
+responsesRouter.get('/:id/gap', asyncHandler(getResponseGapHandler));
+responsesRouter.put('/:id/expectation', asyncHandler(setExpectationHandler));

@@ -2,15 +2,16 @@ import { useState } from 'react';
 import type { BenchmarkRowDto, OrganizationDto, SubScenarioDto } from '@anlet/shared';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import { ScoreBar } from './ScoreBar';
 import { SortableTable, type SortableTableColumn } from './SortableTable';
 import { OrganizationAutocomplete } from './OrganizationAutocomplete';
-import { CollapsibleBlock } from './CollapsibleBlock';
 import { ScoreBarChart } from './charts/ScoreBarChart';
+import { ContentBlock } from './ContentBlock';
 import { exportRowsToXlsx } from '../lib/exportXlsx';
 import { buildBenchmarkSheet } from '../lib/sheetBuilders';
-import { formatSubScenarioLabel } from '../lib/subScenarioCategories';
+import { SubScenarioMap } from './SubScenarioMap';
 
 // Shared by AdminPage's cross-org benchmarking table and ExecutivePage's own-org OpCo
 // table (SECOND_REVIEW.md item 9) — both consume the same flat BenchmarkRowDto shape, one
@@ -25,7 +26,9 @@ export function BenchmarkTable({
   onRowClick,
   showCommentsColumn,
   onCommentsClick,
+  title,
   exportFileNamePrefix,
+  exportOrganization,
   showKeiColumn,
 }: {
   rows: BenchmarkRowDto[];
@@ -43,7 +46,11 @@ export function BenchmarkTable({
   onCommentsClick?: (row: BenchmarkRowDto) => void;
   // Shows an "Export to Excel" button exporting exactly the currently filtered/sorted rows
   // (MANAGEMENT_VIEW.md item 1) — omitted (no button) when not supplied.
+  // In one line with the export button.
+  title?: string;
   exportFileNamePrefix?: string;
+  // Keeps Project / Organization in the Excel file when the table hides them.
+  exportOrganization?: boolean;
   // Adds an "Avg. KEI score" column — for questionnaires with Key Effectiveness Indicators
   // (NEW_HVS_PLAN.md Phase B), whose separate score is never blended into the final score.
   showKeiColumn?: boolean;
@@ -107,19 +114,22 @@ export function BenchmarkTable({
         : undefined,
     },
     { key: 'country', header: 'Country', getValue: (r) => r.country, filterType: 'multiselect' },
-    { key: 'respondents', header: 'Respondents', getValue: (r) => r.respondentCount, align: 'center' },
-    { key: 'submitted', header: 'Submitted', getValue: (r) => r.submittedCount, align: 'center' },
+    {
+      key: 'submitted',
+      header: 'Submitted',
+      getValue: (r) => r.submittedCount,
+      render: (r) => `${r.submittedCount} of ${r.respondentCount}`,
+    },
     {
       key: 'finalScore',
-      header: 'Avg. final score',
+      header: 'Average score',
       getValue: (r) => r.averageFinalScore,
       render: (r) => <ScoreBar value={r.averageFinalScore} />,
     },
     {
       key: 'e2eRate',
-      header: 'Avg. E2E rate',
+      header: 'E2E automation',
       getValue: (r) => r.averageE2eAutomationRate,
-      align: 'center',
       render: (r) =>
         r.averageE2eAutomationRate != null ? `${(r.averageE2eAutomationRate * 100).toFixed(0)}%` : '—',
     },
@@ -127,8 +137,7 @@ export function BenchmarkTable({
       ? [
           {
             key: 'keiScore',
-            header: 'Avg. KEI score',
-            align: 'center' as const,
+            header: 'KEI score',
             getValue: (r: BenchmarkRowDto) => r.averageKeiScore,
             render: (r: BenchmarkRowDto) => (r.averageKeiScore != null ? r.averageKeiScore.toFixed(2) : '—'),
           },
@@ -139,7 +148,6 @@ export function BenchmarkTable({
           {
             key: 'comments',
             header: 'Comments',
-            align: 'center' as const,
             getValue: (r: BenchmarkRowDto) => r.commentCount,
             render: (r: BenchmarkRowDto) =>
               r.commentCount > 0 ? (
@@ -158,36 +166,33 @@ export function BenchmarkTable({
           },
         ]
       : []),
-    ...subScenarios.map((s) => ({
-      key: `sub-${s.id}`,
-      header: formatSubScenarioLabel(s),
-      align: 'center' as const,
-      getValue: (r: BenchmarkRowDto) =>
-        r.subScenarioAverages.find((a) => a.subScenarioCode === s.code)?.averageScore ?? null,
-      render: (r: BenchmarkRowDto) => {
-        const avg = r.subScenarioAverages.find((a) => a.subScenarioCode === s.code)?.averageScore;
-        return avg != null ? avg.toFixed(2) : '—';
-      },
-    })),
   ];
+
+  const rowLabel = (r: BenchmarkRowDto) =>
+    hideOrganizationColumn
+      ? r.opCoName
+      : `${r.projectName ? `${r.projectName} · ` : ''}${r.organizationName} — ${r.opCoName}`;
 
   function handleExport() {
     if (!exportFileNamePrefix) return;
     exportRowsToXlsx(`${exportFileNamePrefix}-benchmarking`, [
-      buildBenchmarkSheet(visibleRows, subScenarios, hideOrganizationColumn, showKeiColumn),
+      buildBenchmarkSheet(visibleRows, subScenarios, hideOrganizationColumn && !exportOrganization, showKeiColumn),
     ]);
   }
 
   return (
     <div>
       {exportFileNamePrefix && (
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-          <Button variant="outlined" onClick={handleExport} disabled={visibleRows.length === 0}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr auto 1fr' }, alignItems: 'center', gap: 1, mb: 2 }}>
+          <Typography component="h2" variant="h6" sx={{ fontWeight: 700, textAlign: 'center', gridColumn: { sm: 2 } }}>
+            {title}
+          </Typography>
+          <Button sx={{ justifySelf: { xs: 'center', sm: 'end' } }} variant="outlined" onClick={handleExport} disabled={visibleRows.length === 0}>
             Export to Excel
           </Button>
         </Box>
       )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
         <SortableTable
           columns={columns}
           rows={rows}
@@ -195,17 +200,16 @@ export function BenchmarkTable({
           emptyMessage="No data yet."
           onFilteredRowsChange={setVisibleRows}
         />
-        <CollapsibleBlock title="Chart" id="benchmark-chart">
-          <ScoreBarChart
-            data={visibleRows.map((r) => ({
-              label: hideOrganizationColumn
-                ? r.opCoName
-                : `${r.projectName ? `${r.projectName} · ` : ''}${r.organizationName} — ${r.opCoName}`,
-              score: r.averageFinalScore,
-            }))}
-            series={[{ key: 'score', name: 'Avg. final score' }]}
-          />
-        </CollapsibleBlock>
+        <SubScenarioMap rows={visibleRows} subScenarios={subScenarios} rowLabel={rowLabel} />
+        {/* One bar would only repeat the table. */}
+        {visibleRows.filter((r) => r.averageFinalScore != null).length > 1 && (
+          <ContentBlock title="Comparison">
+            <ScoreBarChart
+              data={visibleRows.map((r) => ({ label: rowLabel(r), score: r.averageFinalScore }))}
+              series={[{ key: 'score', name: 'Average score' }]}
+            />
+          </ContentBlock>
+        )}
       </div>
     </div>
   );

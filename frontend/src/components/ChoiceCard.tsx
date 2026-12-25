@@ -38,7 +38,7 @@ export function ChoiceCard({ label, description, icon, onClick, sx }: ChoiceCard
               flexShrink: 0,
               width: 44,
               height: 44,
-              borderRadius: 2,
+              borderRadius: 1.5,
               display: 'grid',
               placeItems: 'center',
               bgcolor: 'rgba(226,0,116,0.08)',

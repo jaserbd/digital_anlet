@@ -18,6 +18,7 @@ import { AdminPage } from './pages/AdminPage';
 import { AdminManagementPage } from './pages/AdminManagementPage';
 import { OrganizationDeepDivePage } from './pages/OrganizationDeepDivePage';
 import { ExecutivePage } from './pages/ExecutivePage';
+import { TargetsPage } from './pages/TargetsPage';
 import { ManageProjectPage } from './pages/ManageProjectPage';
 
 // Forces QuestionnairePage to remount (resetting its local answer/step state) when the
@@ -60,6 +61,7 @@ function App() {
 
           <Route element={<ProtectedRoute allowedRoles={['EXECUTIVE', 'PROJECT_ADMIN']} requireProfile={false} />}>
             <Route path="/executive" element={<ExecutivePage />} />
+            <Route path="/targets" element={<TargetsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['PROJECT_ADMIN']} requireProfile={false} />}>

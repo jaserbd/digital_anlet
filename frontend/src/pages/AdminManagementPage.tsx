@@ -22,6 +22,8 @@ import { usersApi } from '../api/usersApi';
 import { projectsApi } from '../api/projectsApi';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { ApiError } from '../api/client';
+import { PageTabs } from '../components/PageTabs';
+import { useViewParam } from '../lib/useViewParam';
 import { PageShell } from '../components/PageShell';
 import { SectionCard } from '../components/SectionCard';
 import { ManageUsersSection } from '../components/ManageUsersSection';
@@ -46,21 +48,36 @@ import { InlineLoading } from '../components/Loading';
 // here already uses.
 export function AdminManagementPage() {
   const navigate = useNavigate();
+  const [view, setView] = useViewParam();
   return (
     <PageShell title="Management Console" maxWidth={1400}>
       <Button onClick={() => navigate('/admin')} sx={{ mb: 3 }}>
         ← Back to Admin
       </Button>
-      <ProjectsSection />
-      <ManageOrganizationsSection />
-      <ManageReferenceListSection title="Countries" category="COUNTRY" />
-      <ManageReferenceListSection title="Working Domains" category="WORKING_DOMAIN" />
-      <ManageReferenceListSection title="Designations" category="DESIGNATION" />
-      <ManageOpCosSection />
-      <QuestionnaireSettingsSection />
-      <CreateUserForm />
-      <ManageUsersSection />
-      <EmailDeliverySection />
+      <PageTabs
+        value={view}
+        onChange={setView}
+        tabs={[
+          { key: 'projects', label: 'Projects', single: true, content: <ProjectsSection /> },
+          { key: 'organizations', label: 'Organizations', single: true, content: <ManageOrganizationsSection /> },
+          { key: 'natcos', label: 'NatCos', single: true, content: <ManageOpCosSection /> },
+          { key: 'users', label: 'Users', single: true, content: <ManageUsersSection /> },
+          { key: 'create-user', label: 'Create user', single: true, content: <CreateUserForm /> },
+          { key: 'questionnaires', label: 'Questionnaires', single: true, content: <QuestionnaireSettingsSection /> },
+          {
+            key: 'lists',
+            label: 'Lists',
+            content: (
+              <>
+                <ManageReferenceListSection title="Countries" category="COUNTRY" />
+                <ManageReferenceListSection title="Working Domains" category="WORKING_DOMAIN" />
+                <ManageReferenceListSection title="Designations" category="DESIGNATION" />
+              </>
+            ),
+          },
+          { key: 'email', label: 'Email', single: true, content: <EmailDeliverySection /> },
+        ]}
+      />
     </PageShell>
   );
 }

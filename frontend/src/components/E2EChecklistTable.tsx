@@ -69,13 +69,13 @@ export function E2EChecklistTable({
               {subScenarios.map((s) => {
                 const selected = answerByKey.get(`${q.id}:${s.id}`);
                 return (
-                  <td key={s.id} style={{ ...cellStyle, textAlign: 'center' }}>
+                  <td key={s.id} style={cellStyle}>
                     {selected === 'A' ? (
                       'S'
                     ) : selected ? (
                       'P'
                     ) : (
-                      <span style={{ color: '#999' }}>–</span>
+                      <span style={{ color: '#666666' }}>–</span>
                     )}
                   </td>
                 );
@@ -87,20 +87,20 @@ export function E2EChecklistTable({
               <strong>End-to-end automation achieved</strong>
             </td>
             {subScenarios.map((s) => (
-              <td key={s.id} style={{ ...cellStyle, textAlign: 'center' }}>
+              <td key={s.id} style={cellStyle}>
                 <strong>{scoreByCode.get(s.code)?.e2eAchieved ? 'Y' : 'N'}</strong>
               </td>
             ))}
           </tr>
         </tbody>
       </table>
-      <p style={{ fontSize: '0.85em', color: '#666' }}>
+      <p style={{ fontSize: '0.9rem', color: '#666666', textAlign: 'center' }}>
         S = System, P = People, – = skipped (unanswered, covered by a comment — counts as
         not-System for the E2E determination).
         {hasExcludedQuestion &&
           ' * Excluded from the end-to-end automation determination (Intent is assessed separately).'}
       </p>
-      <p>
+      <p style={{ textAlign: 'center' }}>
         <strong>E2E automation rate: {(e2eAutomationRate * 100).toFixed(1)}%</strong>
       </p>
     </div>
@@ -110,7 +110,8 @@ export function E2EChecklistTable({
 const cellStyle: CSSProperties = {
   border: '1px solid #ebe4e8',
   padding: '0.4rem 0.6rem',
-  fontSize: '0.9em',
+  textAlign: 'center',
+  fontSize: '0.9rem',
 };
 
 // Same soft brand header as the MUI tables (theme.ts).

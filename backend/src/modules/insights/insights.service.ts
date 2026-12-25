@@ -46,7 +46,7 @@ export interface InsightsScope {
   projectId: string | null;
 }
 
-function scopedMembership(scope: InsightsScope) {
+export function scopedMembership(scope: InsightsScope) {
   return { organizationId: scope.organizationId, projectId: scope.projectId, ...COUNTED_MEMBERSHIP };
 }
 
@@ -68,7 +68,7 @@ async function soleOpCoByOrganization(organizationIds: string[]): Promise<Map<st
   return new Map([...byOrg].filter(([, list]) => list.length === 1).map(([orgId, list]) => [orgId, list[0]!]));
 }
 
-async function soleOpCo(organizationId: string): Promise<OpCoIdentity | undefined> {
+export async function soleOpCo(organizationId: string): Promise<OpCoIdentity | undefined> {
   return (await soleOpCoByOrganization([organizationId])).get(organizationId);
 }
 

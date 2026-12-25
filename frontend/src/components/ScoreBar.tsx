@@ -1,27 +1,18 @@
-const SCORE_BAR_MAX = 4;
-const SCORE_BAR_FILL = '#e20074';
-const SCORE_BAR_TRACK = '#e5e7eb';
+import { levelPercent } from '../lib/levels';
 
+/** A score out of 4 in a table cell: number first, so numbers line up, then a bar with a mark at
+ * each level. */
 export function ScoreBar({ value }: { value: number | null }) {
-  if (value == null) {
-    return <span style={{ color: '#999' }}>—</span>;
-  }
-  const pct = Math.max(0, Math.min(100, (value / SCORE_BAR_MAX) * 100));
+  if (value == null) return <span style={{ color: '#666666' }}>—</span>;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <div
-        style={{
-          background: SCORE_BAR_TRACK,
-          borderRadius: 4,
-          height: 10,
-          width: 100,
-          overflow: 'hidden',
-          flexShrink: 0,
-        }}
-      >
-        <div style={{ background: SCORE_BAR_FILL, height: '100%', width: `${pct}%`, borderRadius: 4 }} />
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+      <strong style={{ minWidth: '2.2rem', fontVariantNumeric: 'tabular-nums' }}>{value.toFixed(2)}</strong>
+      <div style={{ position: 'relative', width: 104, height: 10, borderRadius: 5, background: '#f3e6ed', overflow: 'hidden', flexShrink: 0 }}>
+        <div style={{ background: '#e20074', height: '100%', width: `${levelPercent(value)}%`, borderRadius: '0 4px 4px 0' }} />
+        {[1, 2, 3].map((level) => (
+          <div key={level} style={{ position: 'absolute', top: 0, bottom: 0, left: `${levelPercent(level)}%`, width: 2, marginLeft: -1, background: '#fff' }} />
+        ))}
       </div>
-      <span>{value.toFixed(2)}</span>
     </div>
   );
 }

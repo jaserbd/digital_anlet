@@ -11,7 +11,7 @@ export function HvsSelector({ selection }: { selection: HvsSelection }) {
     <>
       <TextField
         select
-        label="Assessment"
+        label={`Assessment · ${options.length} available`}
         value={entry?.family ?? ''}
         onChange={(e) => selectAssessment(e.target.value)}
         sx={{ minWidth: { xs: '100%', sm: 320 } }}

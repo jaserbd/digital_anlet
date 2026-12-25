@@ -43,7 +43,7 @@ export function OptionCountsChart({ data, options }: { data: OptionCountsChartRo
           <CartesianGrid stroke="#e1e0d9" strokeWidth={1} vertical={false} />
           <XAxis
             dataKey="subScenario"
-            tick={{ fill: '#52514e', fontSize: 11 }}
+            tick={{ fill: '#52514e', fontSize: 12 }}
             axisLine={{ stroke: '#c3c2b7' }}
             tickLine={false}
             angle={-20}
@@ -51,12 +51,12 @@ export function OptionCountsChart({ data, options }: { data: OptionCountsChartRo
             height={100}
             interval={0}
           />
-          <YAxis allowDecimals={false} tick={{ fill: '#898781', fontSize: 11 }} axisLine={{ stroke: '#c3c2b7' }} tickLine={false} />
-          <Tooltip contentStyle={{ fontSize: 12, borderRadius: 4, border: '1px solid #e1e0d9' }} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <YAxis allowDecimals={false} tick={{ fill: '#898781', fontSize: 12 }} axisLine={{ stroke: '#c3c2b7' }} tickLine={false} />
+          <Tooltip contentStyle={{ fontSize: 13, borderRadius: 4, border: '1px solid #e1e0d9' }} />
+          <Legend wrapperStyle={{ fontSize: 14 }} />
           {options.map((option) => (
             <Bar key={option} dataKey={option} name={`Option ${option}`} fill={OPTION_COLORS[option]} radius={[4, 4, 0, 0]} barSize={20} isAnimationActive={animate}>
-              <LabelList dataKey={option} position="top" style={{ fontSize: 10, fill: '#52514e' }} />
+              <LabelList dataKey={option} position="top" style={{ fontSize: 12, fill: '#52514e' }} />
             </Bar>
           ))}
         </BarChart>

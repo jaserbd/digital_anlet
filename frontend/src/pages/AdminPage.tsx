@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@mui/material/Button';
@@ -6,15 +7,16 @@ import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
-import Box from '@mui/material/Box';
 import { organizationsApi } from '../api/organizationsApi';
 import { insightsApi } from '../api/insightsApi';
 import { HvsSelector } from '../components/HvsSelector';
-import { VersionNotice } from '../components/VersionNotice';
+import { VersionComparison, VersionNotice } from '../components/VersionNotice';
 import { exportCode } from '../lib/versions';
 import { useHvsSelection } from '../lib/useHvsSelection';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { PageShell } from '../components/PageShell';
+import { MemberPicker, PageTabs } from '../components/PageTabs';
+import { useViewParam } from '../lib/useViewParam';
 import { SectionCard } from '../components/SectionCard';
 import { ProjectDashboardSection } from '../components/ProjectDashboardSection';
 import { BenchmarkTable } from '../components/BenchmarkTable';
@@ -26,14 +28,22 @@ import { InlineLoading, PageLoading } from '../components/Loading';
 
 export function AdminPage() {
   const navigate = useNavigate();
+  const [view, setView] = useViewParam();
   return (
     <PageShell title="Admin" maxWidth={1400}>
       <Button variant="contained" onClick={() => navigate('/admin/management')} sx={{ mb: 3 }}>
         Management Console →
       </Button>
-      <ProjectDashboardSection />
-      <OrganizationsSection />
-      <BenchmarkingSection />
+      <PageTabs
+        value={view}
+        onChange={setView}
+        tabs={[
+          { key: 'projects', label: 'Projects', single: true, content: <ProjectDashboardSection /> },
+          { key: 'organizations', label: 'Organizations', single: true, content: <OrganizationsSection /> },
+          { key: 'benchmarking', label: 'Benchmarking', single: true, content: <BenchmarkingSection /> },
+          { key: 'comments', label: 'Comments', single: true, content: <CommentsSection /> },
+        ]}
+      />
     </PageShell>
   );
 }
@@ -48,7 +58,7 @@ function OrganizationsSection() {
   const orgsQuery = useQuery({ queryKey: ['organizations'], queryFn: organizationsApi.list });
 
   return (
-    <SectionCard title="Organizations">
+    <SectionCard title="Organizations" centered>
       {orgsQuery.isLoading ? (
         <InlineLoading />
       ) : (
@@ -59,7 +69,7 @@ function OrganizationsSection() {
               onClick={() => navigate(`/admin/organizations/${org.id}`)}
               sx={{ borderRadius: 1 }}
             >
-              <ListItemText primary={org.name} />
+              <ListItemText primary={org.name} sx={{ textAlign: 'center' }} />
             </ListItemButton>
           ))}
           {orgsQuery.data?.length === 0 && (
@@ -101,18 +111,19 @@ function BenchmarkingSection() {
 
   if (hvsEntriesQuery.isLoading) {
     return (
-      <SectionCard title="Benchmarking">
+      <SectionCard title="Benchmarking" centered>
         <InlineLoading />
       </SectionCard>
     );
   }
 
   return (
-    <SectionCard title="Benchmarking">
-      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2, mb: 2 }}>
+    <SectionCard title="Benchmarking" centered>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', justifyContent: 'center', gap: 2, mb: 3 }}>
         <HvsSelector selection={selection} />
       </Stack>
       <VersionNotice selection={selection} />
+      <VersionComparison selection={selection} nested />
       {isGroup ? (
         combinedQuery.data ? (
           <>
@@ -120,8 +131,8 @@ function BenchmarkingSection() {
               rows={combinedQuery.data.rows}
               exportFileNamePrefix={`admin-${effectiveEntry?.key ?? 'benchmarking'}`}
             />
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Combined avg is the 50/50 blend of Fault Management and Stability per the Core
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+              Combined is the 50/50 blend of Fault Management and Stability per the Core
               Domain guideline; either half shows "—" for a row with no submissions yet.
             </Typography>
           </>
@@ -138,7 +149,7 @@ function BenchmarkingSection() {
             onOrganizationSelect={(org) => navigate(`/admin/organizations/${org.id}`)}
             exportFileNamePrefix={`admin-${exportCode(questionnaireQuery.data)}`}
           />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
             Type an organization's name in the Organization filter (or click its name in a
             row) to open its Deep-Dive page — NatCos, comments, and per-question breakdowns.
             Averages here are computed over submitted responses only; a row with none shows
@@ -150,15 +161,34 @@ function BenchmarkingSection() {
       ) : (
         <InlineLoading />
       )}
+    </SectionCard>
+  );
+}
 
-      {effectiveEntry && (
-        <Box sx={{ mt: 3 }}>
-          {effectiveEntry.questionnaireCodes.map((code) => (
-            <Box key={code} sx={{ mb: 3 }}>
-              <CrossOrgCommentCollectionSection questionnaireCode={code} />
-            </Box>
-          ))}
-        </Box>
+// The assessment choice is in the address (useHvsSelection), so it is shared with Benchmarking.
+function CommentsSection() {
+  const hvsEntriesQuery = useQuery({ queryKey: ['hvs-entries'], queryFn: questionnaireApi.listHvsEntries });
+  const selection = useHvsSelection(hvsEntriesQuery.data);
+  const codes = selection.entry?.questionnaireCodes ?? [];
+  const questionnairesQuery = useQuery({ queryKey: ['questionnaires'], queryFn: questionnaireApi.list });
+  const [chosenMember, setChosenMember] = useState<string | null>(null);
+  const memberCode = codes.find((c) => c === chosenMember) ?? codes[0];
+  return (
+    <SectionCard title="Comments of all organizations" centered>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', justifyContent: 'center', gap: 2, mb: 3 }}>
+        <HvsSelector selection={selection} />
+      </Stack>
+      {memberCode ? (
+        <>
+          <MemberPicker
+            members={(questionnairesQuery.data ?? []).filter((q) => codes.includes(q.code))}
+            value={memberCode}
+            onChange={setChosenMember}
+          />
+          <CrossOrgCommentCollectionSection questionnaireCode={memberCode} />
+        </>
+      ) : (
+        <InlineLoading />
       )}
     </SectionCard>
   );
@@ -166,9 +196,7 @@ function BenchmarkingSection() {
 
 // Cross-organization Comment Collection (ADMIN.md item 3) — every comment for this
 // questionnaire across every organization at once, with Organization as the first column.
-// Rendered once per member questionnaire code by BenchmarkingSection above (1 for a plain
-// HVS, 2 for the Core FM+Stability group — comments don't blend across questionnaires the
-// way scores do, so this is two separate tables rather than one combined one).
+// Rendered for one questionnaire: comments of a pair (Core FM + Stability) aren't blended.
 function CrossOrgCommentCollectionSection({ questionnaireCode }: { questionnaireCode: string }) {
   const questionnaireQuery = useQuery({
     queryKey: ['questionnaire', questionnaireCode],

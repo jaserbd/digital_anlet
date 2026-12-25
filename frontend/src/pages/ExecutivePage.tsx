@@ -3,12 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import Box from '@mui/material/Box';
 import { useAuth } from '../context/AuthContext';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { insightsApi } from '../api/insightsApi';
 import { HvsSelector } from '../components/HvsSelector';
-import { VersionNotice } from '../components/VersionNotice';
+import { VersionComparison, VersionNotice } from '../components/VersionNotice';
 import { exportCode, exportKey } from '../lib/versions';
 import { useHvsSelection } from '../lib/useHvsSelection';
 import { opCoApi } from '../api/opCoApi';
@@ -16,7 +15,13 @@ import { PageShell } from '../components/PageShell';
 import { SectionCard } from '../components/SectionCard';
 import { BenchmarkTable } from '../components/BenchmarkTable';
 import { CombinedBenchmarkTable } from '../components/CombinedBenchmarkTable';
-import { QuestionnaireExecutiveDetail, useQuestionnaireExecutiveData } from '../components/QuestionnaireExecutiveDetail';
+import { MemberPicker, PageTabs } from '../components/PageTabs';
+import { useViewParam } from '../lib/useViewParam';
+import {
+  QuestionnaireExecutiveDetail,
+  type ExecutiveSection,
+  useQuestionnaireExecutiveData,
+} from '../components/QuestionnaireExecutiveDetail';
 import { useCognitiveFilterState } from '../lib/cognitiveActivityFilters';
 import { exportRowsToXlsx } from '../lib/exportXlsx';
 import {
@@ -32,6 +37,8 @@ import { InlineLoading, PageLoading } from '../components/Loading';
 export function ExecutivePage() {
   const { user } = useAuth();
   const organizationId = user!.organizationId;
+  const [view, setView] = useViewParam();
+  const [chosenMember, setChosenMember] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   // A synchronous guard, not just the isGeneratingPdf state: a single click can dispatch two
   // click events in the same tick, both of which would see the pre-update `isGeneratingPdf`
@@ -81,6 +88,7 @@ export function ExecutivePage() {
       d.questionnaireQuery.data &&
       d.summaryQuery.data &&
       d.drilldownQuery.data &&
+      (d.gapQuery.data || d.gapQuery.isError) &&
       (d.cognitiveActivityQuery.data || d.cognitiveActivityQuery.isError),
   );
   const reportReady = !!effectiveEntry && benchmarkReady && detailsReady;
@@ -103,6 +111,7 @@ export function ExecutivePage() {
         questionnaire,
         summary: d.summaryQuery.data!,
         drilldown: d.drilldownQuery.data,
+        gap: d.gapQuery.data,
         cognitiveActivity: {
           summary: d.cognitiveActivityQuery.data ?? null,
           filterLabel: cognitiveFilterLabel(
@@ -129,12 +138,36 @@ export function ExecutivePage() {
     try {
       const { benchmark, details: reportDetails } = reportInputs();
       const sections = await buildOrganizationReportPdfSections(benchmark, reportDetails);
-      exportSectionsToPdf(`executive-${exportKey(effectiveEntry, selection.versions)}-report`, `${effectiveEntry.name} — Organization report`, sections);
+      exportSectionsToPdf(
+        `executive-${exportKey(effectiveEntry, selection.versions)}-report`,
+        `${effectiveEntry.name} — Organization report`,
+        sections,
+      );
     } finally {
       isGeneratingPdfRef.current = false;
       setIsGeneratingPdf(false);
     }
   }
+
+  // A pair (Core FM + Stability) shows one of its questionnaires at a time.
+  const codes = effectiveEntry?.questionnaireCodes ?? [];
+  const memberCode = codes.find((c) => c === chosenMember) ?? codes[0];
+  const members = details.flatMap((d) => (d.questionnaireQuery.data ? [d.questionnaireQuery.data] : []));
+  const anonymized = !!detailA.summaryQuery.data?.anonymized;
+  const hasIndicators = members.some((m) => m.effectivenessIndicators.length > 0);
+  const section = (name: ExecutiveSection) =>
+    memberCode && (
+      <>
+        <MemberPicker members={members} value={memberCode} onChange={setChosenMember} />
+        <QuestionnaireExecutiveDetail
+          section={name}
+          organizationId={organizationId}
+          questionnaireCode={memberCode}
+          cognitiveFilters={filtersFor(memberCode)}
+          onCognitiveFiltersChange={setFiltersFor(memberCode)}
+        />
+      </>
+    );
 
   if (hvsEntriesQuery.isLoading) {
     return <PageLoading />;
@@ -158,61 +191,58 @@ export function ExecutivePage() {
 
       <VersionNotice selection={selection} />
 
-      {isGroup && effectiveEntry ? (
-        <>
-          <SectionCard title="OpCo benchmarking (submitted responses only)">
-            {combinedQuery.data ? (
-              <>
-                <CombinedBenchmarkTable
-                  rows={combinedQuery.data.rows}
-                  exportFileNamePrefix={`executive-${effectiveEntry.key}`}
-                />
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                  Combined avg is the 50/50 blend of Fault Management and Stability per the Core
-                  Domain guideline.
-                </Typography>
-              </>
-            ) : (
-              <InlineLoading />
-            )}
-          </SectionCard>
-
-          {effectiveEntry.questionnaireCodes.map((code) => (
-            <Box key={code} sx={{ mb: 3 }}>
-              <QuestionnaireExecutiveDetail
-                organizationId={organizationId}
-                questionnaireCode={code}
-                cognitiveFilters={filtersFor(code)}
-                onCognitiveFiltersChange={setFiltersFor(code)}
-              />
-            </Box>
-          ))}
-        </>
-      ) : questionnaireQuery.data ? (
-        <>
-          <SectionCard title="OpCo benchmarking (submitted responses only)">
-            {opCoBenchmarkQuery.isLoading && <InlineLoading />}
-            {opCoBenchmarkQuery.data && (
-              <BenchmarkTable
-                rows={opCoBenchmarkQuery.data.rows}
-                subScenarios={questionnaireQuery.data.subScenarios}
-                showKeiColumn={questionnaireQuery.data.effectivenessIndicators.length > 0}
-                exportFileNamePrefix={`executive-${exportCode(questionnaireQuery.data)}`}
-              />
-            )}
-          </SectionCard>
-
-          <Box sx={{ mb: 3 }}>
-            <QuestionnaireExecutiveDetail
-              organizationId={organizationId}
-              questionnaireCode={questionnaireQuery.data.code}
-              cognitiveFilters={filtersFor(questionnaireQuery.data.code)}
-              onCognitiveFiltersChange={setFiltersFor(questionnaireQuery.data.code)}
-            />
-          </Box>
-        </>
+      {effectiveEntry && memberCode ? (
+        <PageTabs
+          value={view}
+          onChange={setView}
+          tabs={[
+            {
+              key: 'overview',
+              label: 'Overview',
+              content: (
+                <>
+                  <SectionCard>
+                    {isGroup && combinedQuery.data ? (
+                      <>
+                        <CombinedBenchmarkTable
+                          title="NatCo comparison"
+                          rows={combinedQuery.data.rows}
+                          hideOrganizationColumn
+                          exportOrganization
+                          exportFileNamePrefix={`executive-${effectiveEntry.key}`}
+                        />
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+                          Combined is the 50/50 blend of Fault Management and Stability per the Core Domain guideline.
+                        </Typography>
+                      </>
+                    ) : !isGroup && questionnaireQuery.data && opCoBenchmarkQuery.data ? (
+                      <BenchmarkTable
+                        title="NatCo comparison"
+                        rows={opCoBenchmarkQuery.data.rows}
+                        subScenarios={questionnaireQuery.data.subScenarios}
+                        showKeiColumn={questionnaireQuery.data.effectivenessIndicators.length > 0}
+                        hideOrganizationColumn
+                        exportOrganization
+                        exportFileNamePrefix={`executive-${exportCode(questionnaireQuery.data)}`}
+                      />
+                    ) : (
+                      <InlineLoading />
+                    )}
+                  </SectionCard>
+                  <VersionComparison selection={selection} />
+                  {section('activities')}
+                </>
+              ),
+            },
+            { key: 'gap', label: 'Gap', content: section('gap') },
+            { key: 'people', label: anonymized ? 'Participation' : 'Respondents', single: true, content: section('people') },
+            { key: 'answers', label: 'Answers', single: true, content: section('answers') },
+            ...(hasIndicators ? [{ key: 'indicators', label: 'Indicators', single: true, content: section('indicators') }] : []),
+            { key: 'comments', label: 'Comments', single: true, content: section('comments') },
+          ]}
+        />
       ) : (
-        <InlineLoading />
+        <Typography color="text.secondary">There are no assessments in this project yet.</Typography>
       )}
     </PageShell>
   );

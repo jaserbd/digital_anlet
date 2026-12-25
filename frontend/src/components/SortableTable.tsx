@@ -23,6 +23,7 @@ export interface SortableTableColumn<T> {
   getValue: (row: T) => string | number | null;
   render?: (row: T) => ReactNode;
   filterable?: boolean;
+  // Centred unless set; long text (comments) reads better on the left.
   align?: 'left' | 'center' | 'right';
   // Full control over the filter-row cell (THIRD_REVIEW.md item 8) — e.g. a typeahead
   // combobox instead of the generic substring text input. Takes priority over `filterable`
@@ -133,12 +134,16 @@ export function SortableTable<T>({
         <TableHead>
           <TableRow>
             {columns.map((col) => (
-              <TableCell key={col.key} align={col.align ?? 'left'}>
+              <TableCell key={col.key} align={col.align ?? 'center'}>
                 <TableSortLabel
                   active={sortKey === col.key}
                   direction={sortKey === col.key ? sortDir : 'asc'}
                   onClick={() => toggleSort(col.key)}
-                  sx={{ '&.MuiTableSortLabel-root': { color: 'inherit' }, '& .MuiTableSortLabel-icon': { color: 'inherit !important' } }}
+                  sx={{
+                    '&.MuiTableSortLabel-root': { color: 'inherit' },
+                    // Beside the label, not part of its width: otherwise a centred header sits off-centre.
+                    '& .MuiTableSortLabel-icon': { color: 'inherit !important', position: 'absolute', left: '100%', mx: 0.25 },
+                  }}
                 >
                   {col.header}
                 </TableSortLabel>
@@ -147,7 +152,7 @@ export function SortableTable<T>({
           </TableRow>
           <TableRow>
             {columns.map((col) => (
-              <TableCell key={col.key} sx={{ bgcolor: 'background.paper' }}>
+              <TableCell key={col.key} align={col.align ?? 'center'} sx={{ bgcolor: 'background.paper' }}>
                 {col.filterRenderer ? (
                   col.filterRenderer()
                 ) : col.filterType === 'multiselect' ? (
@@ -176,7 +181,7 @@ export function SortableTable<T>({
           {filteredSorted.map((row) => (
             <TableRow key={rowKey(row)}>
               {columns.map((col) => (
-                <TableCell key={col.key} align={col.align ?? 'left'}>
+                <TableCell key={col.key} align={col.align ?? 'center'}>
                   {col.render ? col.render(row) : (col.getValue(row) ?? '—')}
                 </TableCell>
               ))}
@@ -184,7 +189,7 @@ export function SortableTable<T>({
           ))}
           {filteredSorted.length === 0 && (
             <TableRow>
-              <TableCell colSpan={columns.length}>{emptyMessage ?? 'No rows.'}</TableCell>
+              <TableCell colSpan={columns.length} align="center" sx={{ py: 3 }}>{emptyMessage ?? 'No rows.'}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -243,14 +248,14 @@ function MultiSelectFilter<T>({
         aria-haspopup="listbox"
         title={selected.size > 0 ? [...selected].join(', ') : 'Click to choose values'}
         sx={{
-          display: 'flex',
+          display: 'inline-flex',
           justifyContent: 'space-between',
           gap: 0.5,
           minWidth: 90,
           maxWidth: 220,
           px: 1,
           py: 0.25,
-          fontSize: '0.85em',
+          fontSize: '0.9rem',
           border: '1px solid',
           borderColor: selected.size > 0 ? 'primary.main' : 'divider',
           borderRadius: 1,

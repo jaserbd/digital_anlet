@@ -213,7 +213,7 @@ export async function buildCombinedBenchmarkPdfSections(
     stability: r.stability.averageFinalScore,
     combined: r.combinedAverageFinalScore,
   }));
-  const height = computeScoreBarChartHeight(rows.length);
+  const height = computeScoreBarChartHeight(rows.length, 3);
   const image = await captureChartImage(
     <ScoreBarChart
       data={chartData}

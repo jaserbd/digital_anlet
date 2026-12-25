@@ -3,6 +3,7 @@ import type {
   BenchmarkRowDto,
   CognitiveActivitySummaryDto,
   CombinedBenchmarkRowDto,
+  OrganizationGapDto,
   OrganizationQuestionnaireSummaryDto,
   QuestionnaireDto,
   SubScenarioDto,
@@ -12,6 +13,7 @@ import { buildKeiCommentRows, buildKeiDistributionPdfSections, buildKeiResponses
 import { buildAnswerMatrix } from './answerMatrix';
 import { questionnaireInitials } from './questionnaireInitials';
 import { buildBenchmarkSheet, buildCombinedBenchmarkSheet, buildNatCoStatusSheet, buildRespondentsSheet } from './sheetBuilders';
+import { buildOrganizationGapPdfSections, buildOrganizationGapSheets } from './gap';
 import type { XlsxSheet } from './exportXlsx';
 import {
   buildAnswerDistributionPdfSections,
@@ -31,6 +33,8 @@ export interface OrganizationReportDetail {
   questionnaire: QuestionnaireDto;
   summary: OrganizationQuestionnaireSummaryDto;
   drilldown: AnswerDrilldownDto | undefined;
+  // Targets and gap of the whole organization (PRE_CONSULTANT_PLAN.md M1).
+  gap?: OrganizationGapDto;
   // The spider chart's data for its current NatCo/Country filter, and that filter in words
   // ("All NatCos · All countries") — PDF only (EXECUTIVE_FEEDBACK_PLAN.md). `summary` is null
   // when it couldn't be loaded, which the PDF says rather than silently leaving the chart out.
@@ -88,10 +92,11 @@ export function buildOrganizationReportSheets(
       buildBenchmarkSheet(benchmark.rows, benchmark.subScenarios, options?.hideOrganizationColumn, benchmark.showKeiColumn),
     );
   }
-  for (const { questionnaire, summary, drilldown } of details) {
+  for (const { questionnaire, summary, drilldown, gap } of details) {
     // Executives get anonymized data (ANONYMOUS_EXECUTIVE_PLAN.md): participation per NatCo, pseudonyms.
     const anonymized = summary.anonymized;
     const own: XlsxSheet[] = [
+      ...(gap ? buildOrganizationGapSheets(gap, questionnaire) : []),
       anonymized ? buildNatCoStatusSheet(summary.natCoStatus) : buildRespondentsSheet(summary.respondents),
       buildCommentCollectionSheet(reportCommentRows(questionnaire, drilldown), false, anonymized),
       ...buildAnswerMatrix(questionnaire.questions, questionnaire.subScenarios, drilldown?.entries ?? [], anonymized),
@@ -125,8 +130,9 @@ export async function buildOrganizationReportPdfSections(
       )),
     );
   }
-  for (const { questionnaire, summary, drilldown, cognitiveActivity } of details) {
+  for (const { questionnaire, summary, drilldown, cognitiveActivity, gap } of details) {
     const anonymized = summary.anonymized;
+    if (gap) sections.push(...buildOrganizationGapPdfSections(gap, questionnaire));
     if (cognitiveActivity && !cognitiveActivity.summary) {
       sections.push({
         kind: 'text',

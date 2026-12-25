@@ -50,7 +50,7 @@ export function QuestionCard({
       {question.answeringGuideline && (
         <details style={{ margin: '0 0 1rem', border: '1px solid #ddd', borderRadius: 4, padding: '0.4rem 0.6rem' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Guideline for this question</summary>
-          <p style={{ whiteSpace: 'pre-wrap', fontSize: '0.9em' }}>{question.answeringGuideline}</p>
+          <p style={{ whiteSpace: 'pre-wrap', fontSize: '0.9rem' }}>{question.answeringGuideline}</p>
         </details>
       )}
       {previousAnswer}
@@ -88,7 +88,7 @@ export function QuestionCard({
                         checked={!answers.has(s.id)}
                         onChange={() => onSelect(s.id, null)}
                       />
-                      <span style={{ fontSize: '0.85em', color: '#666' }}>No answer</span>
+                      <span style={{ fontSize: '0.9rem', color: '#666666' }}>No answer</span>
                     </label>
                     {question.options.map((opt) => {
                       const selected = answers.get(s.id) === opt.option;

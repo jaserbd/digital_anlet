@@ -225,7 +225,7 @@ export function ManageUsersSection() {
         <DialogTitle>Temporary password</DialogTitle>
         <DialogContent>
           <Typography sx={{ mb: 1 }}>{temporaryPassword?.email}</Typography>
-          <Typography sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 18, mb: 1 }}>
+          <Typography sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '1.1rem', mb: 1 }}>
             {temporaryPassword?.password}
           </Typography>
           <Typography variant="body2" color="text.secondary">

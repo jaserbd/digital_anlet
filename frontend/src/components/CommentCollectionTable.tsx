@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { CommentDrilldownEntryDto, CrossOrgCommentEntryDto, QuestionDto, SubScenarioDto } from '@anlet/shared';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -11,6 +11,7 @@ import { exportRowsToXlsx, type XlsxSheet } from '../lib/exportXlsx';
 import { formatSubScenarioLabel } from '../lib/subScenarioCategories';
 import { respondentColumnHeader, withoutDesignation } from '../lib/respondentIdentity';
 import { formatQuestionNumberLabel } from '../lib/cognitiveActivity';
+import { SingleSectionContext } from '../lib/singleSection';
 import { useRememberedOpen } from '../lib/rememberedOpen';
 
 export interface CommentCollectionRow {
@@ -172,11 +173,14 @@ export function CommentCollectionTable({
     { key: 'cognitiveActivity', header: 'Cognitive Activity', getValue: (r) => r.cognitiveActivity, filterType: 'multiselect' },
     { key: 'question', header: 'Question', getValue: (r) => r.question, filterType: 'multiselect' },
     { key: 'subScenario', header: 'Sub Scenario', getValue: (r) => r.subScenario, filterType: 'multiselect' },
-    { key: 'comment', header: 'Comment', getValue: (r) => r.comment, filterable: true },
+    { key: 'comment', header: 'Comment', getValue: (r) => r.comment, filterable: true, align: 'left' },
   ], anonymized);
 
   // Collapsible from its title (ADMIN_DASHBOARD_PLAN.md), open by default.
-  const [open, toggle] = useRememberedOpen(`comments:${title}`);
+  // Alone on a sub-page it is always open, and the sub-page's name is its title.
+  const single = useContext(SingleSectionContext);
+  const [rememberedOpen, toggle] = useRememberedOpen(`comments:${title}`);
+  const open = single || rememberedOpen;
 
   function handleExport() {
     if (!exportFileNamePrefix) return;
@@ -186,6 +190,9 @@ export function CommentCollectionTable({
   return (
     <div>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 1 }}>
+        {single ? (
+          <span />
+        ) : (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, cursor: 'pointer' }} onClick={toggle}>
           <IconButton
             size="small"
@@ -197,6 +204,7 @@ export function CommentCollectionTable({
           </IconButton>
           <Typography variant="h6">{title}</Typography>
         </Box>
+        )}
         {open && exportFileNamePrefix && (
           <Button variant="outlined" onClick={handleExport} disabled={visibleRows.length === 0}>
             Export to Excel
@@ -204,7 +212,7 @@ export function CommentCollectionTable({
         )}
       </Box>
       <Collapse in={open} timeout="auto">
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, textAlign: 'center' }}>
           Domain: {domain} · HVS: {hvs}
         </Typography>
         <SortableTable

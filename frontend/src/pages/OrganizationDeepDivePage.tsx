@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
@@ -9,21 +9,27 @@ import Typography from '@mui/material/Typography';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
-import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import { organizationsApi } from '../api/organizationsApi';
 import { projectsApi } from '../api/projectsApi';
 import { opCoApi } from '../api/opCoApi';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { insightsApi } from '../api/insightsApi';
 import { HvsSelector } from '../components/HvsSelector';
-import { VersionNotice } from '../components/VersionNotice';
+import { VersionComparison, VersionNotice } from '../components/VersionNotice';
 import { exportCode, exportKey } from '../lib/versions';
 import { useHvsSelection } from '../lib/useHvsSelection';
 import { PageShell } from '../components/PageShell';
 import { SectionCard } from '../components/SectionCard';
 import { BenchmarkTable } from '../components/BenchmarkTable';
 import { CombinedBenchmarkTable } from '../components/CombinedBenchmarkTable';
-import { QuestionnaireExecutiveDetail, useQuestionnaireExecutiveData } from '../components/QuestionnaireExecutiveDetail';
+import { MemberPicker, PageTabs } from '../components/PageTabs';
+import { useViewParam } from '../lib/useViewParam';
+import {
+  QuestionnaireExecutiveDetail,
+  type ExecutiveSection,
+  useQuestionnaireExecutiveData,
+} from '../components/QuestionnaireExecutiveDetail';
 import { useCognitiveFilterState } from '../lib/cognitiveActivityFilters';
 import { GroupedCommentsList, type CommentEntry } from '../components/GroupedCommentsList';
 import { exportRowsToXlsx } from '../lib/exportXlsx';
@@ -49,6 +55,9 @@ export function OrganizationDeepDivePage() {
   const { orgId } = useParams<{ orgId: string }>();
   const organizationId = orgId!;
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const [view, setView] = useViewParam();
+  const [chosenMember, setChosenMember] = useState<string | null>(null);
 
   const organizationsQuery = useQuery({ queryKey: ['organizations'], queryFn: organizationsApi.list });
   const organization = organizationsQuery.data?.find((o) => o.id === organizationId);
@@ -115,6 +124,7 @@ export function OrganizationDeepDivePage() {
       d.questionnaireQuery.data &&
       d.summaryQuery.data &&
       d.drilldownQuery.data &&
+      (d.gapQuery.data || d.gapQuery.isError) &&
       (d.cognitiveActivityQuery.data || d.cognitiveActivityQuery.isError),
   );
   const reportReady = !!effectiveEntry && benchmarkReady && detailsReady;
@@ -137,6 +147,7 @@ export function OrganizationDeepDivePage() {
         questionnaire,
         summary: d.summaryQuery.data!,
         drilldown: d.drilldownQuery.data,
+        gap: d.gapQuery.data,
         cognitiveActivity: {
           summary: d.cognitiveActivityQuery.data ?? null,
           filterLabel: cognitiveFilterLabel(
@@ -202,139 +213,180 @@ export function OrganizationDeepDivePage() {
         }))
     : [];
 
+  // A pair (Core FM + Stability) shows one of its questionnaires at a time.
+  const codes = effectiveEntry?.questionnaireCodes ?? [];
+  const memberCode = codes.find((c) => c === chosenMember) ?? codes[0];
+  const members = details.flatMap((d) => (d.questionnaireQuery.data ? [d.questionnaireQuery.data] : []));
+  const hasIndicators = members.some((m) => m.effectivenessIndicators.length > 0);
+  const scopedOpCoId = isGroup ? null : selectedOpCoId;
+  const section = (name: ExecutiveSection) =>
+    memberCode ? (
+      <>
+        <MemberPicker members={members} value={memberCode} onChange={setChosenMember} />
+        {scopedOpCoId && (name === 'answers' || name === 'indicators') && (
+          <Chip
+            label={`Only ${opCoName(scopedOpCoId) ?? 'one NatCo'}`}
+            onDelete={() => setSelectedOpCoId(null)}
+            sx={{ mb: 2, fontWeight: 600 }}
+          />
+        )}
+        <QuestionnaireExecutiveDetail
+          section={name}
+          organizationId={organizationId}
+          questionnaireCode={memberCode}
+          projectId={projectId}
+          opCoScopeId={scopedOpCoId}
+          cognitiveFilters={filtersFor(memberCode)}
+          onCognitiveFiltersChange={setFiltersFor(memberCode)}
+          organizationSwitcher={{
+            organizations: organizationsQuery.data ?? [],
+            currentOrganizationId: organizationId,
+            onChange: (id) => navigate({ pathname: `/admin/organizations/${id}`, search }),
+          }}
+        />
+      </>
+    ) : null;
+
   return (
     <PageShell title={organization?.name ?? 'Organization'} maxWidth={1400}>
       <Button onClick={() => navigate('/admin')} sx={{ mb: 3 }}>
         ← Back to Admin
       </Button>
 
-      <SectionCard title="NatCos">
-        <List disablePadding>
-          {(opCosQuery.data ?? []).map((o) => (
-            <ListItem key={o.id} disableGutters>
-              <ListItemText primary={`${o.name} (${o.country})`} />
-            </ListItem>
-          ))}
-          {(opCosQuery.data ?? []).length === 0 && (
-            <Typography color="text.secondary">
-              No NatCos yet — for a small organization like this, NatCo and Organization are the same.
-            </Typography>
-          )}
-        </List>
-      </SectionCard>
-
-      <SectionCard title="Comparison">
-        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 2, mb: 2 }}>
-          <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', rowGap: 2 }}>
-            <TextField
-              select
-              label="Project"
-              value={projectId ?? 'none'}
-              onChange={(e) => setProjectKey(e.target.value)}
-              sx={{ minWidth: 220 }}
-            >
-              {orgProjects.map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.name}
-                </MenuItem>
-              ))}
-              <MenuItem value="none">Outside projects</MenuItem>
-            </TextField>
-            <HvsSelector selection={selection} />
-          </Stack>
-          <Stack direction="row" spacing={1.5}>
-            <Button variant="outlined" onClick={handleDownloadAll} disabled={!reportReady}>
-              Download all (Excel)
-            </Button>
-            <Button variant="contained" onClick={handleDownloadPdf} disabled={!reportReady || isGeneratingPdf}>
-              {isGeneratingPdf ? 'Generating PDF…' : 'Download PDF report'}
-            </Button>
-          </Stack>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 2, mb: 3 }}>
+        <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap', rowGap: 2 }}>
+          <TextField
+            select
+            label="Project"
+            value={projectId ?? 'none'}
+            onChange={(e) => setProjectKey(e.target.value)}
+            sx={{ minWidth: 220 }}
+          >
+            {orgProjects.map((p) => (
+              <MenuItem key={p.id} value={p.id}>
+                {p.name}
+              </MenuItem>
+            ))}
+            <MenuItem value="none">Outside projects</MenuItem>
+          </TextField>
+          <HvsSelector selection={selection} />
         </Stack>
+        <Stack direction="row" spacing={1.5}>
+          <Button variant="outlined" onClick={handleDownloadAll} disabled={!reportReady}>
+            Download all (Excel)
+          </Button>
+          <Button variant="contained" onClick={handleDownloadPdf} disabled={!reportReady || isGeneratingPdf}>
+            {isGeneratingPdf ? 'Generating PDF…' : 'Download PDF report'}
+          </Button>
+        </Stack>
+      </Stack>
 
-        <VersionNotice selection={selection} />
+      <VersionNotice selection={selection} />
 
-        {isGroup ? (
-          combinedQuery.data ? (
-            <>
-              <CombinedBenchmarkTable
-                rows={combinedQuery.data.rows}
-                hideOrganizationColumn
-                exportFileNamePrefix={`org-${organizationId}-${effectiveEntry?.key ?? 'benchmarking'}`}
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Combined avg is the 50/50 blend of Fault Management and Stability per the Core
-                Domain guideline.
-              </Typography>
-            </>
-          ) : (
-            <InlineLoading />
-          )
-        ) : (
-          <>
-            {opCoBenchmarkQuery.isLoading && <InlineLoading />}
-            {opCoBenchmarkQuery.data && questionnaireQuery.data && (
-              <BenchmarkTable
-                rows={opCoBenchmarkQuery.data.rows}
-                subScenarios={questionnaireQuery.data.subScenarios}
-                showKeiColumn={questionnaireQuery.data.effectivenessIndicators.length > 0}
-                hideOrganizationColumn
-                showCommentsColumn
-                onCommentsClick={(row) => setCommentsForOpCoId(row.opCoId)}
-                onRowClick={(row) => setSelectedOpCoId(row.opCoId)}
-                exportFileNamePrefix={`org-${organizationId}-${exportCode(questionnaireQuery.data)}`}
-              />
-            )}
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Click a NatCo to scope the answer distribution below to it. Click a Comments count
-              to see every comment collected from that NatCo, grouped by Cognitive Activity.
-            </Typography>
-          </>
-        )}
-      </SectionCard>
+      <PageTabs
+        value={view}
+        onChange={setView}
+        tabs={[
+          {
+            key: 'overview',
+            label: 'Overview',
+            content: (
+              <>
+                <SectionCard>
+                  {isGroup ? (
+                    combinedQuery.data ? (
+                      <>
+                        <CombinedBenchmarkTable
+                          title="NatCo comparison"
+                          rows={combinedQuery.data.rows}
+                          hideOrganizationColumn
+                          exportFileNamePrefix={`org-${organizationId}-${effectiveEntry?.key ?? 'benchmarking'}`}
+                        />
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+                          Combined is the 50/50 blend of Fault Management and Stability per the Core Domain guideline.
+                        </Typography>
+                      </>
+                    ) : (
+                      <InlineLoading />
+                    )
+                  ) : (
+                    <>
+                      {opCoBenchmarkQuery.isLoading && <InlineLoading />}
+                      {opCoBenchmarkQuery.data && questionnaireQuery.data && (
+                        <BenchmarkTable
+                          title="NatCo comparison"
+                          rows={opCoBenchmarkQuery.data.rows}
+                          subScenarios={questionnaireQuery.data.subScenarios}
+                          showKeiColumn={questionnaireQuery.data.effectivenessIndicators.length > 0}
+                          hideOrganizationColumn
+                          showCommentsColumn
+                          onCommentsClick={(row) => setCommentsForOpCoId(row.opCoId)}
+                          onRowClick={(row) => {
+                            setSelectedOpCoId(row.opCoId);
+                            setView('answers');
+                          }}
+                          exportFileNamePrefix={`org-${organizationId}-${exportCode(questionnaireQuery.data)}`}
+                        />
+                      )}
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+                        Click a NatCo to see its answers. Click a Comments count to see every comment collected from that NatCo,
+                        grouped by Cognitive Activity.
+                      </Typography>
+                    </>
+                  )}
+                </SectionCard>
+                {commentsForOpCoId && effectiveEntry && !isGroup && questionnaireQuery.data && (
+                  <SectionCard
+                    title={`Comments — ${opCoName(commentsForOpCoId) ?? organization?.name}`}
+                    action={
+                      <Button size="small" onClick={() => setCommentsForOpCoId(null)}>
+                        Close
+                      </Button>
+                    }
+                  >
+                    <GroupedCommentsList
+                      questions={questionnaireQuery.data.questions}
+                      subScenarios={questionnaireQuery.data.subScenarios}
+                      comments={commentEntries}
+                      domain={questionnaireQuery.data.networkType}
+                      hvs={withReviewTag(questionnaireQuery.data.hvsCategory, questionnaireQuery.data.inReview)}
+                    />
+                  </SectionCard>
+                )}
 
-      {commentsForOpCoId && effectiveEntry && !isGroup && questionnaireQuery.data && (
-        <SectionCard
-          title={`Comments — ${opCoName(commentsForOpCoId) ?? organization?.name}`}
-          action={
-            <Button size="small" onClick={() => setCommentsForOpCoId(null)}>
-              Close
-            </Button>
-          }
-        >
-          <GroupedCommentsList
-            questions={questionnaireQuery.data.questions}
-            subScenarios={questionnaireQuery.data.subScenarios}
-            comments={commentEntries}
-            domain={questionnaireQuery.data.networkType}
-            hvs={withReviewTag(questionnaireQuery.data.hvsCategory, questionnaireQuery.data.inReview)}
-          />
-        </SectionCard>
-      )}
-
-      {selectedOpCoId && !isGroup && (
-        <Button variant="outlined" onClick={() => setSelectedOpCoId(null)} sx={{ mb: 2 }}>
-          Show all NatCos
-        </Button>
-      )}
-
-      {(effectiveEntry?.questionnaireCodes ?? []).map((code) => (
-        <Box key={code} sx={{ mb: 3 }}>
-          <QuestionnaireExecutiveDetail
-            organizationId={organizationId}
-            questionnaireCode={code}
-            projectId={projectId}
-            opCoScopeId={isGroup ? null : selectedOpCoId}
-            cognitiveFilters={filtersFor(code)}
-            onCognitiveFiltersChange={setFiltersFor(code)}
-            organizationSwitcher={{
-              organizations: organizationsQuery.data ?? [],
-              currentOrganizationId: organizationId,
-              onChange: (id) => navigate(`/admin/organizations/${id}`),
-            }}
-          />
-        </Box>
-      ))}
+                <VersionComparison selection={selection} />
+                {section('activities')}
+              </>
+            ),
+          },
+          { key: 'gap', label: 'Gap', content: section('gap') },
+          { key: 'people', label: 'Respondents', single: true, content: section('people') },
+          { key: 'answers', label: 'Answers', single: true, content: section('answers') },
+          ...(hasIndicators ? [{ key: 'indicators', label: 'Indicators', single: true, content: section('indicators') }] : []),
+          { key: 'comments', label: 'Comments', single: true, content: section('comments') },
+          {
+            key: 'natcos',
+            label: 'NatCos',
+            single: true,
+            content: (
+              <SectionCard title="NatCos" centered>
+                <List disablePadding>
+                  {(opCosQuery.data ?? []).map((o) => (
+                    <ListItem key={o.id} disableGutters>
+                      <ListItemText primary={`${o.name} (${o.country})`} sx={{ textAlign: 'center' }} />
+                    </ListItem>
+                  ))}
+                  {(opCosQuery.data ?? []).length === 0 && (
+                    <Typography color="text.secondary">
+                      No NatCos yet — for a small organization like this, NatCo and Organization are the same.
+                    </Typography>
+                  )}
+                </List>
+              </SectionCard>
+            ),
+          },
+        ]}
+      />
     </PageShell>
   );
 }

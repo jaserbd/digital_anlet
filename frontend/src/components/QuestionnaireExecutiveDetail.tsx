@@ -1,5 +1,5 @@
-import Typography from '@mui/material/Typography';
-import { CollapsibleBlock } from './CollapsibleBlock';
+import { SectionCard } from './SectionCard';
+import { SectionNote } from './SectionNote';
 import { useQuery } from '@tanstack/react-query';
 import { questionnaireApi } from '../api/questionnaireApi';
 import { insightsApi } from '../api/insightsApi';
@@ -18,6 +18,9 @@ import {
 import { withReviewTag } from '../lib/inReview';
 import { exportCode } from '../lib/versions';
 import { PageLoading } from './Loading';
+import { useAuth } from '../context/AuthContext';
+import { organizationGapQuery } from '../api/targetsApi';
+import { OrganizationGap } from './OrganizationGap';
 
 // Fetches everything one member questionnaire's section of an organization overview needs.
 // Shared by ExecutivePage.tsx (own org) and OrganizationDeepDivePage.tsx (any org, ADMIN.md
@@ -59,16 +62,17 @@ export function useQuestionnaireExecutiveData(
       ),
     enabled: !!questionnaireCode,
   });
-  return { questionnaireQuery, summaryQuery, drilldownQuery, cognitiveActivityQuery };
+  const gapQuery = useQuery(organizationGapQuery(organizationId, questionnaireCode, projectId));
+  return { questionnaireQuery, summaryQuery, drilldownQuery, cognitiveActivityQuery, gapQuery };
 }
 
-// Respondents + Answer distribution + Comment Collection for one questionnaire — extracted
-// so the HVS-group case (Core FM + Stability) can render this once per member questionnaire
-// below the combined benchmarking table, while the single-questionnaire case renders it
-// exactly as before. Download-everything buttons live at the page level
-// (organizationReport.ts) — this component only renders tables, each with its own standalone
-// "Export to Excel" button.
+export type ExecutiveSection = 'activities' | 'gap' | 'people' | 'answers' | 'indicators' | 'comments';
+
+// One section of one questionnaire: the dashboards show each as a sub-page (PageTabs), for a pair
+// (Core FM + Stability) once per member. Download-everything buttons live at the page level
+// (organizationReport.ts) — each table here only has its own "Export to Excel" button.
 export function QuestionnaireExecutiveDetail({
+  section,
   organizationId,
   questionnaireCode,
   projectId,
@@ -77,6 +81,7 @@ export function QuestionnaireExecutiveDetail({
   cognitiveFilters,
   onCognitiveFiltersChange,
 }: {
+  section: ExecutiveSection;
   organizationId: string;
   questionnaireCode: string;
   // See useQuestionnaireExecutiveData.
@@ -92,6 +97,7 @@ export function QuestionnaireExecutiveDetail({
   cognitiveFilters?: CognitiveActivityFilters;
   onCognitiveFiltersChange?: (filters: CognitiveActivityFilters) => void;
 }) {
+  const { user } = useAuth();
   const { questionnaireQuery, summaryQuery, drilldownQuery } = useQuestionnaireExecutiveData(
     organizationId,
     questionnaireCode,
@@ -110,50 +116,60 @@ export function QuestionnaireExecutiveDetail({
   // Executives get anonymized data from the server (ANONYMOUS_EXECUTIVE_PLAN.md); Admins don't.
   const anonymized = summary.anonymized || !!drilldownQuery.data?.anonymized;
 
-  // Every table block collapses from its heading (remembered per page + questionnaire), like the
-  // Comment Collection below; collapsed content stays mounted.
-  const blockId = (name: string) => `${questionnaireCode}:${name}`;
   const exportPrefix = `org-${organizationId}-${exportCode(questionnaire)}`;
 
-  return (
-    <>
-      {/* The spider diagram always stays visible; every table below collapses. */}
-      <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-        {questionnaire.name} — Cognitive Activity diagram
-      </Typography>
-      <AggregateCognitiveActivityRadar
-        organizationId={organizationId}
-        questionnaireCode={questionnaireCode}
-        projectId={projectId}
-        organizationSwitcher={organizationSwitcher}
-        filters={cognitiveFilters}
-        onFiltersChange={onCognitiveFiltersChange}
-      />
-
-      {summary.anonymized ? (
-        <CollapsibleBlock heading title={`${questionnaire.name} — Participation`} id={blockId('participation')}>
-          <NatCoStatusTable rows={summary.natCoStatus} exportFileNamePrefix={exportPrefix} />
-        </CollapsibleBlock>
-      ) : (
-        <CollapsibleBlock heading title={`${questionnaire.name} — Respondents`} id={blockId('respondents')}>
-          <RespondentsTable respondents={summary.respondents} exportFileNamePrefix={exportPrefix} />
-        </CollapsibleBlock>
-      )}
-
-      <CollapsibleBlock heading title={`${questionnaire.name} — Answer distribution`} id={blockId('answers')}>
-        <AnswerDistributionDrilldown
-          questions={questionnaire.questions}
-          subScenarios={questionnaire.subScenarios}
-          entries={drilldownQuery.data?.entries ?? []}
-          comments={drilldownQuery.data?.comments ?? []}
-          opCoScopeId={opCoScopeId}
-          exportFileNamePrefix={exportPrefix}
-          anonymized={anonymized}
+  switch (section) {
+    case 'gap':
+      return (
+        <OrganizationGap
+          organizationId={organizationId}
+          questionnaire={questionnaire}
+          projectId={projectId}
+          canSetTargets={user?.role === 'EXECUTIVE' || user?.role === 'PROJECT_ADMIN'}
         />
-      </CollapsibleBlock>
-
-      {questionnaire.effectivenessIndicators.length > 0 && (
-        <CollapsibleBlock heading title={`${questionnaire.name} — Key Effectiveness Indicators`} id={blockId('kei')}>
+      );
+    case 'activities':
+      return (
+        <SectionCard title="Cognitive Activity diagram" collapsible={false} centered>
+          <AggregateCognitiveActivityRadar
+            organizationId={organizationId}
+            questionnaireCode={questionnaireCode}
+            projectId={projectId}
+            organizationSwitcher={organizationSwitcher}
+            filters={cognitiveFilters}
+            onFiltersChange={onCognitiveFiltersChange}
+          />
+        </SectionCard>
+      );
+    case 'people':
+      return (
+        <SectionCard>
+          {summary.anonymized ? (
+            <NatCoStatusTable rows={summary.natCoStatus} exportFileNamePrefix={exportPrefix} />
+          ) : (
+            <RespondentsTable respondents={summary.respondents} exportFileNamePrefix={exportPrefix} />
+          )}
+        </SectionCard>
+      );
+    case 'answers':
+      return (
+        <SectionCard>
+          <SectionNote kind="answers" />
+          <AnswerDistributionDrilldown
+            questions={questionnaire.questions}
+            subScenarios={questionnaire.subScenarios}
+            entries={drilldownQuery.data?.entries ?? []}
+            comments={drilldownQuery.data?.comments ?? []}
+            opCoScopeId={opCoScopeId}
+            exportFileNamePrefix={exportPrefix}
+            anonymized={anonymized}
+          />
+        </SectionCard>
+      );
+    case 'indicators':
+      return (
+        <SectionCard>
+          <SectionNote kind="indicators" />
           <KeiDistribution
             indicators={questionnaire.effectivenessIndicators}
             responses={drilldownQuery.data?.keiResponses ?? []}
@@ -161,22 +177,23 @@ export function QuestionnaireExecutiveDetail({
             exportFileNamePrefix={exportPrefix}
             anonymized={anonymized}
           />
-        </CollapsibleBlock>
-      )}
-
-      <div>
-        <CommentCollectionTable
-          rows={[
-            ...buildCommentCollectionRows(drilldownQuery.data?.comments ?? [], questionnaire.questions, questionnaire.subScenarios),
-            ...buildKeiCommentRows(drilldownQuery.data?.keiResponses ?? [], questionnaire.effectivenessIndicators),
-          ]}
-          domain={questionnaire.networkType}
-          hvs={withReviewTag(questionnaire.hvsCategory, questionnaire.inReview)}
-          title={`${questionnaire.name} — Comment Collection`}
-          exportFileNamePrefix={exportPrefix}
-          anonymized={anonymized}
-        />
-      </div>
-    </>
-  );
+        </SectionCard>
+      );
+    case 'comments':
+      return (
+        <SectionCard>
+          <CommentCollectionTable
+            rows={[
+              ...buildCommentCollectionRows(drilldownQuery.data?.comments ?? [], questionnaire.questions, questionnaire.subScenarios),
+              ...buildKeiCommentRows(drilldownQuery.data?.keiResponses ?? [], questionnaire.effectivenessIndicators),
+            ]}
+            domain={questionnaire.networkType}
+            hvs={withReviewTag(questionnaire.hvsCategory, questionnaire.inReview)}
+            title={`${questionnaire.name} — Comment Collection`}
+            exportFileNamePrefix={exportPrefix}
+            anonymized={anonymized}
+          />
+        </SectionCard>
+      );
+  }
 }

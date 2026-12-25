@@ -14,9 +14,8 @@ import {
   computeScoreResult,
   type ScoringAnswerInput,
   type ScoringIndicatorInput,
-  type ScoringQuestionInput,
-  type ScoringSubScenarioInput,
 } from '../scoring/scoring';
+import { toScoringQuestion, toScoringSubScenario } from '../scoring/scoringInputs';
 import {
   QuestionnaireNotFoundError,
   getAcceptingResponses,
@@ -131,7 +130,7 @@ const RESPONSE_INCLUDE = {
   keis: true,
 } as const;
 
-async function loadOwnedResponse(responseId: string, userId: string) {
+export async function loadOwnedResponse(responseId: string, userId: string) {
   const response = await prisma.questionnaireResponse.findUnique({
     where: { id: responseId },
     include: RESPONSE_INCLUDE,
@@ -149,7 +148,7 @@ async function loadOwnedResponse(responseId: string, userId: string) {
 // this response counts toward (THIRD_REVIEW.md item 7). It's the response's own membership, not the caller's
 // active context (MULTI_ORG_PLAN.md) — otherwise switching to another organization could
 // edit a response whose own organization has closed. Shared by all mutation guards below.
-async function assertAccepting(
+export async function assertAccepting(
   questionnaireId: string,
   membership: { organizationId: string; projectId: string | null },
 ): Promise<void> {
@@ -413,23 +412,8 @@ export async function submitResponse(
     throw new UncoveredSkipError(uncovered, uncoveredKeis);
   }
 
-  const questions: ScoringQuestionInput[] = questionnaire.questions.map((q) => ({
-    id: q.id,
-    weight: Number(q.weight),
-    optionCriteria: {
-      ...(q.optionACriteria != null && { A: Number(q.optionACriteria) }),
-      ...(q.optionBCriteria != null && { B: Number(q.optionBCriteria) }),
-      ...(q.optionCCriteria != null && { C: Number(q.optionCCriteria) }),
-      ...(q.optionDCriteria != null && { D: Number(q.optionDCriteria) }),
-    },
-    includeInE2ECheck: q.includeInE2ECheck,
-  }));
-
-  const subScenarios: ScoringSubScenarioInput[] = questionnaire.subScenarios.map((s) => ({
-    id: s.id,
-    code: s.code,
-    faultDistributionWeight: Number(s.faultDistributionWeight),
-  }));
+  const questions = questionnaire.questions.map(toScoringQuestion);
+  const subScenarios = questionnaire.subScenarios.map(toScoringSubScenario);
 
   const answers: ScoringAnswerInput[] = response.answers.map((a) => ({
     questionId: a.questionId,

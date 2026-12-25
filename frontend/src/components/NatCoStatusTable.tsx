@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import { SortableTable, type SortableTableColumn } from './SortableTable';
 import { ScoreBar } from './ScoreBar';
 import { ScoreBarChart } from './charts/ScoreBarChart';
+import { ContentBlock } from './ContentBlock';
 import { exportRowsToXlsx } from '../lib/exportXlsx';
 import { buildNatCoStatusSheet } from '../lib/sheetBuilders';
 
@@ -37,7 +38,7 @@ export function NatCoStatusTable({
     { key: 'notStarted', header: 'Not started', getValue: (r) => r.notStartedCount },
     {
       key: 'averageFinalScore',
-      header: 'Avg. final score',
+      header: 'Average score',
       getValue: (r) => r.averageFinalScore,
       render: (r) => <ScoreBar value={r.averageFinalScore} />,
     },
@@ -57,21 +58,26 @@ export function NatCoStatusTable({
           </Button>
         )}
       </Box>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5, textAlign: 'center' }}>
         {totals.submitted} of {totals.participants} participant{totals.participants === 1 ? '' : 's'} submitted. Answers
         are shown without names or emails.
       </Typography>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
         <SortableTable
           columns={columns}
           rows={rows}
           rowKey={(r) => r.opCoId ?? 'none'}
           emptyMessage="No participants in this organization yet."
         />
-        <ScoreBarChart
-          data={rows.map((r) => ({ label: r.opCoName ?? NO_NATCO, score: r.averageFinalScore }))}
-          series={[{ key: 'score', name: 'Avg. final score' }]}
-        />
+        {/* One bar would only repeat the table. */}
+        {rows.filter((r) => r.averageFinalScore != null).length > 1 && (
+          <ContentBlock title="Average score">
+            <ScoreBarChart
+              data={rows.map((r) => ({ label: r.opCoName ?? NO_NATCO, score: r.averageFinalScore }))}
+              series={[{ key: 'score', name: 'Avg. final score' }]}
+            />
+          </ContentBlock>
+        )}
       </div>
     </div>
   );

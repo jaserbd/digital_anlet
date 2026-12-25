@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import Paper from '@mui/material/Paper';
 import Box from '@mui/material/Box';
 import Collapse from '@mui/material/Collapse';
@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { SxProps, Theme } from '@mui/material/styles';
 import { useRememberedOpen } from '../lib/rememberedOpen';
+import { SingleSectionContext } from '../lib/singleSection';
 
 interface SectionCardProps {
   title?: ReactNode;
@@ -18,6 +19,8 @@ interface SectionCardProps {
   collapsible?: boolean;
   // Identifies the card for remembering its collapsed state; defaults to a string title.
   collapseKey?: string;
+  // Title in the middle, for cards whose content is centred.
+  centered?: boolean;
 }
 
 // Replaces the app's original plain <section><h2>...</h2>...</section> + <hr> divider
@@ -26,8 +29,9 @@ interface SectionCardProps {
 // "designed" rather than a stack of plain text sections, echoing the login page's card look.
 // A titled card collapses from its title (open by default, remembered per page); collapsed
 // content stays mounted so its filters and inputs keep their state.
-export function SectionCard({ title, action, children, sx, collapsible = true, collapseKey }: SectionCardProps) {
-  const canCollapse = collapsible && !!title;
+export function SectionCard({ title, action, children, sx, collapsible = true, collapseKey, centered = false }: SectionCardProps) {
+  const single = useContext(SingleSectionContext);
+  const canCollapse = collapsible && !!title && !single;
   const key = collapseKey ?? (typeof title === 'string' ? title : null);
   const [open, toggle] = useRememberedOpen(canCollapse ? key : null);
   const isOpen = !canCollapse || open;
@@ -36,7 +40,7 @@ export function SectionCard({ title, action, children, sx, collapsible = true, c
     <Paper
       variant="outlined"
       sx={{
-        p: 3,
+        p: { xs: 2, sm: 3 },
         mb: 3,
         borderTop: '3px solid',
         borderTopColor: 'primary.main',
@@ -46,8 +50,9 @@ export function SectionCard({ title, action, children, sx, collapsible = true, c
       {(title || action) && (
         <Box
           sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
+            ...(centered
+              ? { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr auto 1fr' }, justifyItems: 'center' }
+              : { display: 'flex', justifyContent: 'space-between' }),
             alignItems: 'center',
             mb: isOpen ? 2 : 0,
             gap: 2,
@@ -56,7 +61,7 @@ export function SectionCard({ title, action, children, sx, collapsible = true, c
         >
           {title && (
             <Box
-              sx={{ display: 'flex', alignItems: 'center', gap: 0.5, cursor: canCollapse ? 'pointer' : undefined }}
+              sx={{ display: 'flex', alignItems: 'center', gap: 0.5, gridColumn: { sm: 2 }, cursor: canCollapse ? 'pointer' : undefined }}
               onClick={canCollapse ? toggle : undefined}
             >
               {canCollapse && (
@@ -74,7 +79,7 @@ export function SectionCard({ title, action, children, sx, collapsible = true, c
               </Typography>
             </Box>
           )}
-          {isOpen && action}
+          {isOpen && action && (centered ? <Box sx={{ justifySelf: { sm: 'end' } }}>{action}</Box> : action)}
         </Box>
       )}
       {canCollapse ? (
