@@ -4,18 +4,37 @@ import { authorizedScope, handleKnownErrors, requireCode } from '../targets/targ
 import { getValueCase, updateValueAssumptions, updateValueInputs } from './value.service';
 
 const amount = (max: number) => z.number().finite().min(0).max(max).nullable();
+const minutes = amount(1e5);
 const inputsSchema = z.object({
   questionnaireCode: z.string().min(1),
   opCoId: z.string().min(1).nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   inputs: z.object({
+    detailed: z.boolean(),
+    faultTickets: amount(1e9),
+    teams: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(40),
+          name: z.string().trim().min(1).max(60),
+          level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+          ticketShare: amount(100),
+          minutes,
+          stepMinutes: z.object({ detect: minutes, assign: minutes, analyse: minutes, decide: minutes, repair: minutes, close: minutes }),
+          waitingHours: amount(8760),
+          costPerHour: amount(1e9),
+        }),
+      )
+      .max(8),
     ticketsPerYear: amount(1e9),
     fieldHoursPerTicket: amount(1e4),
+    fieldWaitingHours: amount(8760),
     costPerHour: amount(1e9),
     repairHours: amount(8760),
     outageMinutes: amount(525600),
     customers: amount(1e10),
     monthlyRevenue: amount(1e9),
+    estimates: z.array(z.string().max(64)).max(200),
   }),
 });
 const percent = z.number().min(0).max(100);
@@ -24,7 +43,25 @@ const rangeSchema = z
   .refine((r) => r.low <= r.expected && r.expected <= r.high);
 const assumptionsSchema = z.object({
   questionnaireCode: z.string().min(1),
-  assumptions: z.object({ repairTime: rangeSchema, fieldTime: rangeSchema }).nullable(),
+  assumptions: z
+    .object({
+      officeTime: rangeSchema,
+      forwarding: rangeSchema,
+      level1: rangeSchema,
+      level2: rangeSchema,
+      level3: rangeSchema,
+      fieldTime: rangeSchema,
+      siteVisits: rangeSchema,
+      repairTime: rangeSchema,
+      detect: rangeSchema,
+      assign: rangeSchema,
+      analyse: rangeSchema,
+      decide: rangeSchema,
+      repair: rangeSchema,
+      close: rangeSchema,
+    })
+    .partial()
+    .nullable(),
   approved: z.boolean(),
 });
 
@@ -45,7 +82,7 @@ export async function updateValueInputsHandler(req: Request, res: Response) {
   if (!scope) return;
   const parsed = inputsSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'One of the numbers is negative or too large' });
+    res.status(400).json({ error: 'One of the numbers is negative or too large, or a team has no name' });
     return;
   }
   try {

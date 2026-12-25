@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ValueAssumptionsDto, ValueCaseDto, ValueInputsDto, ValueRangeDto } from '@anlet/shared';
+import type {
+  GapDto,
+  UpdateValueInputsDto,
+  QuestionnaireDto,
+  ValueAssumptionsDto,
+  ValueCaseDto,
+  ValueEffect,
+  ValueRangeDto,
+} from '@anlet/shared';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -10,56 +18,35 @@ import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { questionnaireApi } from '../api/questionnaireApi';
 import { organizationGapQuery } from '../api/targetsApi';
 import { valueApi } from '../api/valueApi';
+import { useViewParam } from '../lib/useViewParam';
 import { useAuth } from '../context/AuthContext';
 import {
-  appliedShare,
   calculateValue,
-  DEFAULT_ASSUMPTIONS,
-  EVIDENCE,
+  EFFECTS,
   formatMoney,
   formatNumber,
   formatRange,
-  isDefault,
   isValidRange,
+  ownOnly,
+  publishedShare,
+  STEPS,
+  type ValuePart,
+  type ValueResult,
 } from '../lib/value';
+import { formErrors, LEVEL_NAMES, STEP_FIELDS, toForm, toInputs, type ValueForm } from '../lib/valueForm';
+import { ValueImport } from './ValueImport';
+import { ValueNumbers } from './ValueNumbers';
+import { InnerTabs } from './PageTabs';
 import { LevelPicker } from './LevelPicker';
-import { LevelValues } from './LevelValues';
+import { LevelIndicators, LevelValues } from './LevelValues';
 import { InlineLoading } from './Loading';
 import { SectionCard } from './SectionCard';
 
 // The Value sub-page of the dashboards (PRE_CONSULTANT_PLAN.md M3): type the client's numbers and
 // see at once what the target level is worth. Money, so never shown to Normal Users.
-
-const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AED', 'CZK', 'HUF', 'IDR', 'MYR', 'PLN', 'QAR', 'RON', 'SAR'];
-
-type Draft = Record<keyof ValueInputsDto, string>;
-const FIELDS: { title: string; fields: { key: keyof ValueInputsDto; label: string; unit?: string }[] }[] = [
-  {
-    title: 'Field work',
-    fields: [
-      { key: 'ticketsPerYear', label: 'Field tickets per year' },
-      { key: 'fieldHoursPerTicket', label: 'Field hours per ticket, with travel', unit: 'h' },
-      { key: 'costPerHour', label: 'Cost per field hour', unit: 'currency' },
-    ],
-  },
-  {
-    title: 'Faults and customers',
-    fields: [
-      { key: 'repairHours', label: 'Average repair time', unit: 'h' },
-      { key: 'outageMinutes', label: 'Minutes without service per customer and year', unit: 'min' },
-      { key: 'customers', label: 'Number of customers' },
-      { key: 'monthlyRevenue', label: 'Monthly revenue per customer', unit: 'currency' },
-    ],
-  },
-];
-const KEYS = FIELDS.flatMap((g) => g.fields.map((f) => f.key));
-
-const toDraft = (inputs: ValueInputsDto) => Object.fromEntries(KEYS.map((k) => [k, inputs[k]?.toString() ?? ''])) as Draft;
-const parse = (text: string) => (text.trim() === '' ? null : Number(text));
-const toInputs = (draft: Draft) => Object.fromEntries(KEYS.map((k) => [k, parse(draft[k])])) as unknown as ValueInputsDto;
-const isBad = (text: string) => !(Number(text) >= 0);
 
 export function ValueCalculator({
   organizationId,
@@ -80,6 +67,10 @@ export function ValueCalculator({
     // Refetching while someone types would only cost requests; saving updates the cache.
     refetchOnWindowFocus: false,
   });
+  const questionnaireQuery = useQuery({
+    queryKey: ['questionnaire', questionnaireCode],
+    queryFn: () => questionnaireApi.get(questionnaireCode),
+  });
   const natCos = (wholeGap.data?.natCos ?? []).filter((n) => n.opCoId);
 
   const picker = natCos.length > 1 && (
@@ -99,11 +90,11 @@ export function ValueCalculator({
     </TextField>
   );
 
-  if (valueQuery.isError || gapQuery.isError) return <Alert severity="error">The value page couldn&apos;t be loaded.</Alert>;
+  if (valueQuery.isError || gapQuery.isError || questionnaireQuery.isError) return <Alert severity="error">The value page couldn&apos;t be loaded.</Alert>;
   return (
     <>
       {picker}
-      {valueQuery.data && gapQuery.data ? (
+      {valueQuery.data && gapQuery.data && questionnaireQuery.data ? (
         <Calculator
           key={queryKey.join()}
           organizationId={organizationId}
@@ -114,6 +105,8 @@ export function ValueCalculator({
           saved={valueQuery.data}
           today={gapQuery.data.todayScore}
           officialTarget={gapQuery.data.target?.level ?? null}
+          gap={gapQuery.data.gap}
+          questionnaire={questionnaireQuery.data}
         />
       ) : (
         <InlineLoading />
@@ -131,6 +124,8 @@ function Calculator({
   saved,
   today,
   officialTarget,
+  gap,
+  questionnaire,
 }: {
   organizationId: string;
   questionnaireCode: string;
@@ -140,51 +135,71 @@ function Calculator({
   saved: ValueCaseDto;
   today: number | null;
   officialTarget: number | null;
+  gap: GapDto | null;
+  questionnaire: QuestionnaireDto;
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const canSetPercentages = user?.role === 'PROJECT_ADMIN' || user?.role === 'ADMIN';
-  const [draft, setDraft] = useState(() => toDraft(saved.inputs));
-  const [currency, setCurrency] = useState(saved.currency);
+  const [form, setForm] = useState(() => toForm(saved.inputs, saved.currency, questionnaire.networkType));
   const [otherStart, setOtherStart] = useState<number | null>(null);
   const [otherTarget, setOtherTarget] = useState<number | null>(null);
 
+  const [part, setPart] = useViewParam('part');
+
   const start = today ?? otherStart;
   const target = otherTarget ?? officialTarget;
-  const assumptions = saved.assumptions ?? DEFAULT_ASSUMPTIONS;
-  const own = !!saved.assumptions;
-  const share = start != null && target != null ? appliedShare(start, target, own) : 0;
-  const hasError = KEYS.some((k) => isBad(draft[k]));
-  const inputs = toInputs(draft);
-  const result = calculateValue(
-    Object.fromEntries(KEYS.map((k) => [k, isBad(draft[k]) ? null : inputs[k]])) as unknown as ValueInputsDto,
-    assumptions,
-    share,
-  );
-  const savedDraft = toDraft(saved.inputs);
-  const isDirty = currency !== saved.currency || KEYS.some((k) => parse(draft[k]) !== parse(savedDraft[k]));
+  const own = saved.assumptions;
+  const { currency } = form;
+  const inputs = toInputs(form);
+  const result = calculateValue(inputs, own, start, target);
+  const errors = formErrors(form);
+  const serialize = (f: ValueForm) => JSON.stringify([f.currency, toInputs(f), Object.keys(formErrors(f))]);
+  const isDirty = serialize(form) !== serialize(toForm(saved.inputs, saved.currency, questionnaire.networkType));
 
   const saveMutation = useMutation({
-    mutationFn: () => valueApi.updateInputs(organizationId, projectId, { questionnaireCode, opCoId, inputs, currency }),
+    mutationFn: (data: Pick<UpdateValueInputsDto, 'inputs' | 'currency'>) =>
+      valueApi.updateInputs(organizationId, projectId, { questionnaireCode, opCoId, ...data }),
     onSuccess: (data) => queryClient.setQueryData(queryKey, data),
   });
+  const save = (next: ValueForm, done?: () => void) =>
+    saveMutation.mutate(
+      { inputs: toInputs(next), currency: next.currency },
+      {
+        onSuccess: () => {
+          setForm(next);
+          done?.();
+        },
+      },
+    );
 
   const money = (v: number) => formatMoney(v, currency);
-  // Without an effect to apply there is no figure, which is not the same as a value of 0.
+  // Without a percentage to apply there is no figure, which is not the same as a value of 0.
   const noFigure =
-    share > 0 ? null : start == null || target == null ? 'Choose both levels first' : target <= start ? 'Target already reached' : 'No published figure for this target';
-  const status = saved.approvedAt ? 'Percentages approved' : 'Draft: percentages not approved yet';
+    start == null || target == null
+      ? 'Choose both levels first'
+      : target <= start
+        ? 'Target already reached'
+        : 'No published figure for this target';
+  const partTile = (title: string, part: ValuePart | null, missing: string) => (
+    <Result
+      title={title}
+      range={part?.costSaved ?? null}
+      format={money}
+      detail={part?.costToday != null && `Today ${money(part.costToday)}`}
+      missing={part?.costToday == null ? missing : noFigure}
+    />
+  );
+  const onlyPart = result.office?.costSaved == null ? 'Field team only' : result.field?.costSaved == null ? 'Teams only' : null;
+  const teamNames = inputs.teams.length <= 2 ? inputs.teams.map((t) => t.name).join(' and ') : 'NOC and expert teams';
+  const estimateCount = inputs.estimates.length;
 
-  return (
-    <>
+  const resultPage = (
       <SectionCard centered title="What is the target worth?" collapsible={false}>
         <Box sx={{ textAlign: 'center', mb: 2.5 }}>
           <Chip label="Pilot" color="primary" sx={{ fontWeight: 700 }} />
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-            Covers field work and service interruptions so far, not yet the work done in the office.
-          </Typography>
         </Box>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: { xs: 2, sm: 5 }, mb: 2.5, textAlign: 'center' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: { xs: 2, sm: 5 }, mb: 3, textAlign: 'center' }}>
           <Box sx={{ minWidth: 200 }}>
             <Typography variant="subtitle1">Today</Typography>
             {today != null ? (
@@ -212,142 +227,322 @@ function Calculator({
             )}
           </Box>
         </Box>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 5fr) minmax(0, 6fr)' }, gap: 3, alignItems: 'start' }}>
-          <Box
-            component="form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (isDirty && !hasError) saveMutation.mutate();
-            }}
-            sx={{ display: 'grid', gap: 1.75 }}
-          >
-            {FIELDS.map((group) => (
-              <Box key={group.title} sx={{ display: 'grid', gap: 1.75 }}>
-                <Typography component="h3" variant="subtitle1" sx={{ textAlign: 'center' }}>
-                  {group.title}
-                </Typography>
-                {group.fields.map((f) => (
-                  <TextField
-                    key={f.key}
-                    label={f.label}
-                    type="number"
-                    value={draft[f.key]}
-                    onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
-                    // Scrolling the page must not change a number.
-                    onWheel={(e) => (e.target as HTMLElement).blur()}
-                    error={isBad(draft[f.key])}
-                    helperText={isBad(draft[f.key]) ? 'Enter 0 or more' : undefined}
-                    slotProps={{
-                      htmlInput: { min: 0, step: 'any', inputMode: 'decimal' },
-                      input: f.unit
-                        ? { endAdornment: <InputAdornment position="end">{f.unit === 'currency' ? currency : f.unit}</InputAdornment> }
-                        : undefined,
-                    }}
-                  />
-                ))}
-              </Box>
-            ))}
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: 1.5 }}>
-              <TextField select label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} sx={{ minWidth: 110 }}>
-                {[...new Set([...CURRENCIES, currency])].map((c) => (
-                  <MenuItem key={c} value={c}>
-                    {c}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <Button type="submit" variant="contained" disabled={!isDirty || hasError || saveMutation.isPending}>
-                {saveMutation.isPending ? 'Saving…' : isDirty ? 'Save numbers' : 'Saved'}
-              </Button>
-            </Box>
-            {saveMutation.isError && <Alert severity="error">{saveMutation.error.message}</Alert>}
-          </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }} aria-live="polite">
-            <Result
-              wide
-              title="Lower field cost per year"
-              range={noFigure ? null : result.fieldCostSaved}
-              format={money}
-              detail={result.fieldCostToday != null && `Today ${money(result.fieldCostToday)}`}
-              missing={noFigure ?? 'Fill in the three field work numbers'}
-            />
-            <Result
-              title="Working hours set free"
-              range={noFigure ? null : result.hoursFreed}
-              format={formatNumber}
-              detail="The same saving, shown in hours"
-              missing={noFigure ?? 'Needs tickets and hours'}
-            />
-            <Result
-              title="Average repair time"
-              range={noFigure ? null : result.repairHours}
-              format={(v) => `${formatNumber(v)} h`}
-              detail={inputs.repairHours != null && !isBad(draft.repairHours) && `Today ${formatNumber(inputs.repairHours)} h`}
-              missing={noFigure ?? 'Needs the repair time'}
-            />
-            <Result
-              title="Minutes without service"
-              range={noFigure ? null : result.outageMinutes}
-              format={formatNumber}
-              detail={inputs.outageMinutes != null && !isBad(draft.outageMinutes) && `Today ${formatNumber(inputs.outageMinutes)} per customer`}
-              missing={noFigure ?? 'Needs the minutes today'}
-            />
-            <Result
-              title="Revenue protected"
-              range={noFigure ? null : result.revenueProtected}
-              format={money}
-              detail={result.revenueAtRiskToday != null && `Today ${money(result.revenueAtRiskToday)} at risk`}
-              missing={noFigure ?? 'Needs minutes, customers and revenue'}
-            />
-            <Typography variant="body2" sx={{ gridColumn: '1 / -1', textAlign: 'center', fontWeight: 700 }}>
-              {status}
+        <Box
+          sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(6, minmax(0, 1fr))' }, gap: 1.5, mb: 3 }}
+          aria-live="polite"
+        >
+          <Result
+            wide
+            title="Lower operating cost per year"
+            range={result.costSaved}
+            format={money}
+            detail={result.costToday != null && `${onlyPart ? `${onlyPart} · ` : ''}Today ${money(result.costToday)}`}
+            missing={result.costToday == null ? 'Enter the client’s numbers' : noFigure}
+          />
+          {partTile(teamNames, result.office, 'Needs the numbers of the teams')}
+          {partTile('Field team', result.field, 'Needs the field numbers')}
+          <Result
+            title="Working hours set free"
+            range={result.hoursSaved}
+            format={formatNumber}
+            detail="The same saving, in hours"
+            missing={result.office || result.field ? noFigure : 'Needs tickets and time'}
+          />
+          <Result
+            title="Average repair time"
+            range={result.repairHours}
+            format={(v) => `${formatNumber(v)} h`}
+            detail={inputs.repairHours != null && `Today ${formatNumber(inputs.repairHours)} h`}
+            missing={inputs.repairHours == null ? 'Needs the repair time' : noFigure}
+          />
+          <Result
+            title="Minutes without service"
+            range={result.outageMinutes}
+            format={formatNumber}
+            detail={inputs.outageMinutes != null && `Today ${formatNumber(inputs.outageMinutes)} per customer`}
+            missing={inputs.outageMinutes == null ? 'Needs the minutes today' : noFigure}
+          />
+          <Result
+            title="Revenue protected"
+            range={result.revenueProtected}
+            format={money}
+            detail={result.revenueAtRiskToday != null && `Today ${money(result.revenueAtRiskToday)} at risk`}
+            missing={result.revenueAtRiskToday == null ? 'Needs minutes, customers and revenue' : noFigure}
+          />
+          <Box sx={{ gridColumn: '1 / -1', textAlign: 'center' }}>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              {saved.approvedAt ? 'Percentages approved' : 'Draft: percentages not approved yet'}
             </Typography>
-            <ShareNote start={start} target={target} share={share} own={own} isTryingOut={otherTarget != null && otherTarget !== officialTarget} />
+            {estimateCount > 0 && (
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                {estimateCount === 1 ? '1 of the numbers is an estimate' : `${estimateCount} of the numbers are estimates`}
+              </Typography>
+            )}
+            {result.incomplete.length > 0 && (
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                Not counted yet, numbers missing: {result.incomplete.join(', ')}
+              </Typography>
+            )}
+            <ShareNote start={start} target={target} own={own} isTryingOut={otherTarget != null && otherTarget !== officialTarget} />
           </Box>
         </Box>
+
+        {result.costToday == null && (
+          <Box sx={{ textAlign: 'center' }}>
+            <Button variant="contained" onClick={() => setPart('numbers')}>
+              Enter the client&apos;s numbers
+            </Button>
+          </Box>
+        )}
       </SectionCard>
-      <Percentages
-        key={JSON.stringify([saved.assumptions, saved.approvedAt])}
-        saved={saved}
-        canEdit={canSetPercentages}
-        save={async (next, approved) => {
-          await valueApi.updateAssumptions(organizationId, projectId, { questionnaireCode, assumptions: next, approved });
-          // The percentages are shared with every NatCo.
-          await queryClient.invalidateQueries({ queryKey: ['value-case', organizationId] });
-        }}
-      />
-      <LevelValues today={start} target={target} />
-    </>
+  );
+
+  const saveError = saveMutation.isError ? saveMutation.error.message : null;
+
+  return (
+    <InnerTabs
+      label="Parts of the value"
+      value={part}
+      onChange={setPart}
+      tabs={[
+        { key: 'result', label: 'Result', content: resultPage },
+        {
+          key: 'numbers',
+          label: isDirty ? 'Numbers (not saved)' : 'Numbers',
+          content: (
+            <ValueNumbers
+              form={form}
+              onChange={setForm}
+              errors={errors}
+              isDirty={isDirty}
+              isSaving={saveMutation.isPending}
+              saveError={saveError}
+              onSave={() => save(form)}
+              summary={
+                <>
+                  Lower operating cost per year:{' '}
+                  <strong>
+                    {result.costSaved ? money(result.costSaved.expected) : result.costToday == null ? 'enter numbers to see it' : noFigure}
+                  </strong>
+                </>
+              }
+            />
+          ),
+        },
+        {
+          key: 'import',
+          label: 'Import',
+          content: (
+            <ValueImport form={form} assessment={questionnaire.name} onUse={save} isSaving={saveMutation.isPending} saveError={saveError} />
+          ),
+        },
+        {
+          key: 'steps',
+          label: 'Savings',
+          content: (
+            <Savings
+              result={result}
+              inputs={inputs}
+              money={money}
+              gap={gap}
+              questionnaire={questionnaire}
+              target={target}
+              missing={result.costToday == null ? 'Enter the client’s numbers first.' : `${noFigure}.`}
+            />
+          ),
+        },
+        {
+          key: 'calculation',
+          label: 'Calculation',
+          content: (
+            <Percentages
+              key={JSON.stringify([saved.assumptions, saved.approvedAt])}
+              saved={saved}
+              canEdit={canSetPercentages}
+              save={async (next, approved) => {
+                await valueApi.updateAssumptions(organizationId, projectId, { questionnaireCode, assumptions: next, approved });
+                // The percentages are shared with every NatCo.
+                await queryClient.invalidateQueries({ queryKey: ['value-case', organizationId] });
+              }}
+            />
+          ),
+        },
+        {
+          key: 'levels',
+          label: 'Levels',
+          content: (
+            <>
+              <LevelValues today={start} target={target} />
+              <LevelIndicators indicators={questionnaire.effectivenessIndicators} target={target} />
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }
 
 function ShareNote({
   start,
   target,
-  share,
   own,
   isTryingOut,
 }: {
   start: number | null;
   target: number | null;
-  share: number;
-  own: boolean;
+  own: ValueAssumptionsDto | null;
   isTryingOut: boolean;
 }) {
-  let text: string | null = null;
-  if (start == null) text = 'Choose the level today to see the value.';
-  else if (target == null) text = 'Choose a target to see the value.';
-  else if (target <= start) text = 'The target is already reached, so there is no further value to show.';
-  else if (own && isTryingOut) text = 'The own percentages stay the same for every target you try out.';
-  else if (!own && share === 0)
-    text = 'We only have published results for the step from level 3 to 4. For this target, a Project Admin can enter own percentages below.';
-  else if (!own && start < 3) text = 'Only the step from level 3 to 4 is counted. Getting to level 3 brings more, but there are no reliable figures for it.';
-  else if (!own && share < 1) text = `You are already part of the way from level 3 to 4, so ${Math.round(share * 100)}% of the published effect is counted.`;
-  return text ? (
-    <Typography variant="body2" color="text.secondary" sx={{ gridColumn: '1 / -1', textAlign: 'center' }}>
+  if (start == null || target == null || target <= start) return null;
+  const share = publishedShare(start, target);
+  const notes: string[] = [];
+  if (share === 0)
+    notes.push('We use published results only for the step from level 3 to 4. For this target, a Project Admin can enter own percentages under Calculation.');
+  else if (start < 3)
+    notes.push('Published results are counted only for the step from level 3 to 4. Getting to level 3 brings more, but there are no reliable figures for it.');
+  else if (share < 1)
+    notes.push(`You are already part of the way from level 3 to 4, so ${Math.round(share * 100)}% of the published effect is counted.`);
+  if (own && isTryingOut) notes.push('Own percentages stay the same for every target you try out.');
+  return notes.map((text) => (
+    <Typography key={text} variant="body2" color="text.secondary">
       {text}
     </Typography>
-  ) : null;
+  ));
+}
+
+interface BarRow {
+  key: string;
+  label: string;
+  note?: string | null;
+  value: number | null;
+  /** Shown instead of a value. */
+  empty: string;
+}
+
+/** One bar per row, all on the same scale. */
+function Bars({ label, rows, format }: { label: string; rows: BarRow[]; format: (value: number) => string }) {
+  const biggest = Math.max(0, ...rows.map((r) => r.value ?? 0));
+  return (
+    <Box role="table" aria-label={label} sx={{ maxWidth: 900, mx: 'auto' }}>
+      {rows.map((r) => (
+        <Box
+          role="row"
+          key={r.key}
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', sm: 'minmax(0, 260px) minmax(0, 1fr) 190px' },
+            alignItems: 'center',
+            columnGap: 2,
+            rowGap: 0.5,
+            py: 1.25,
+            borderBottom: '1px solid #ebe4e8',
+          }}
+        >
+          <Box role="cell" sx={{ overflowWrap: 'anywhere' }}>
+            <Typography sx={{ fontWeight: 700 }}>{r.label}</Typography>
+            {r.note && (
+              <Typography variant="body2" color="text.secondary">
+                {r.note}
+              </Typography>
+            )}
+          </Box>
+          <Box role="cell" aria-hidden sx={{ order: { xs: 3, sm: 0 }, gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+            {r.value != null && biggest > 0 && (
+              <Box
+                sx={{ height: 16, borderRadius: '0 4px 4px 0', bgcolor: 'primary.main', width: `${(r.value / biggest) * 100}%`, minWidth: r.value > 0 ? 2 : 0 }}
+              />
+            )}
+          </Box>
+          <Typography role="cell" sx={{ textAlign: 'center', fontWeight: r.value != null ? 700 : 400 }}>
+            {r.value != null ? format(r.value) : r.empty}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/** Where the saving comes from: per team, per step of a fault, and where tickets wait. */
+function Savings({
+  result,
+  inputs,
+  money,
+  gap,
+  questionnaire,
+  target,
+  missing,
+}: {
+  result: ValueResult;
+  inputs: UpdateValueInputsDto['inputs'];
+  money: (value: number) => string;
+  gap: GapDto | null;
+  questionnaire: QuestionnaireDto;
+  target: number | null;
+  /** Shown instead of the bars while there is nothing to show. */
+  missing: string;
+}) {
+  const levelNote = (numbers: number[]) => {
+    const levels = numbers.flatMap((n) => {
+      const id = questionnaire.questions[n - 1]?.id;
+      return gap?.questions.find((q) => q.questionId === id)?.todayLevel ?? [];
+    });
+    return levels.length ? `Level today ${(levels.reduce((a, b) => a + b, 0) / levels.length).toFixed(2)}` : null;
+  };
+  const saved = (part: ValuePart | null | undefined) => part?.costSaved?.expected ?? null;
+  const teams: BarRow[] = [
+    ...result.teams.map((t, i) => ({
+      key: t.id,
+      label: t.name,
+      note: `Support ${LEVEL_NAMES[inputs.teams[i]!.level].toLowerCase()}`,
+      value: saved(t.part),
+      empty: 'No figure yet',
+    })),
+    { key: 'field', label: 'Field team', value: saved(result.field), empty: 'No figure yet' },
+  ];
+  const steps: BarRow[] = STEPS.map((s) => ({
+    key: s.key,
+    label: s.label,
+    note: levelNote(s.questions),
+    value: s.key === 'prevent' ? null : saved(s.key === 'visit' ? result.field : result.steps[s.key]),
+    empty: s.key === 'prevent' ? 'Included in the other steps' : 'No figure yet',
+  }));
+  if (result.unsplit) steps.push({ key: 'unsplit', label: 'Not split by step', value: saved(result.unsplit), empty: 'No figure yet' });
+  const waiting: BarRow[] = [
+    ...inputs.teams.map((t) => ({ key: t.id, label: t.name, value: t.waitingHours, empty: 'Not given' })),
+    { key: 'field', label: 'Field team', value: inputs.fieldWaitingHours, empty: 'Not given' },
+  ];
+  const hasSteps = Object.keys(result.steps).length > 0;
+  return (
+    <>
+      <SectionCard centered title="Which team saves the most?" collapsible={false}>
+        {result.costSaved ? (
+          <>
+            <Bars label="Saving per team" rows={teams} format={money} />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+              Expected saving per year at level {target}.{!hasSteps && ' To see it per step as well, choose “Every step” under Numbers.'}
+            </Typography>
+          </>
+        ) : (
+          <Typography sx={{ textAlign: 'center' }}>{missing}</Typography>
+        )}
+      </SectionCard>
+      {result.costSaved && hasSteps && (
+        <SectionCard centered title="Which step saves the most?" collapsible={false}>
+          <Bars label="Saving per step" rows={steps} format={money} />
+        </SectionCard>
+      )}
+      {waiting.some((w) => w.value != null) && (
+        <SectionCard centered title="Where do tickets wait?" collapsible={false}>
+          <Bars label="Waiting time per ticket" rows={waiting} format={(v) => `${formatNumber(v)} h`} />
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+            Per ticket that reaches the team. Waiting costs no work, so it is not part of the saving. It makes the repair longer and can break
+            the SLA.
+          </Typography>
+        </SectionCard>
+      )}
+    </>
+  );
 }
 
 function Result({
@@ -368,7 +563,7 @@ function Result({
   return (
     <Box
       sx={{
-        gridColumn: wide ? '1 / -1' : undefined,
+        gridColumn: wide ? '1 / -1' : { md: 'span 2' },
         borderRadius: 1.5,
         px: 1,
         py: 2,
@@ -396,14 +591,26 @@ function Result({
   );
 }
 
-const PERCENT_ROWS = [
-  { key: 'repairTime', label: 'Shorter repair time' },
-  { key: 'fieldTime', label: 'Less field time per fault' },
-] as const;
 const COLUMNS = ['low', 'expected', 'high'] as const;
+type RangeText = Record<(typeof COLUMNS)[number], string>;
+const EMPTY_RANGE: RangeText = { low: '', expected: '', high: '' };
+const LEVEL_FIELDS = ([1, 2, 3] as const).map((level) => ({
+  key: `level${level}` as ValueEffect,
+  label: `Support ${LEVEL_NAMES[level].toLowerCase()}, ${['NOC', 'domain team', 'specialists or vendor'][level - 1]}`,
+}));
+const DETAIL_FIELDS: { key: ValueEffect; label: string }[] = [...LEVEL_FIELDS, ...STEP_FIELDS];
+const EFFECT_KEYS: ValueEffect[] = [...EFFECTS.map((e) => e.key), ...DETAIL_FIELDS.map((f) => f.key)];
 
-const textRange = (r: ValueRangeDto) => ({ low: `${r.low}`, expected: `${r.expected}`, high: `${r.high}` });
-const percentDraft = (a: ValueAssumptionsDto) => ({ repairTime: textRange(a.repairTime), fieldTime: textRange(a.fieldTime) });
+const toPercentDraft = (own: ValueAssumptionsDto | null) =>
+  Object.fromEntries(
+    EFFECT_KEYS.map((key) => {
+      const r = own?.[key] ?? EFFECTS.find((e) => e.key === key)?.published;
+      return [key, r ? { low: `${r.low}`, expected: `${r.expected}`, high: `${r.high}` } : EMPTY_RANGE];
+    }),
+  ) as Record<ValueEffect, RangeText>;
+const isEmpty = (r: RangeText) => COLUMNS.every((c) => r[c].trim() === '');
+const toRange = (r: RangeText) =>
+  Object.fromEntries(COLUMNS.map((c) => [c, r[c].trim() === '' ? NaN : Number(r[c])])) as unknown as ValueRangeDto;
 
 /** The percentages behind the result, their sources and approval, and the formulas. */
 function Percentages({
@@ -415,26 +622,66 @@ function Percentages({
   canEdit: boolean;
   save: (assumptions: ValueAssumptionsDto | null, approved: boolean) => Promise<void>;
 }) {
-  const initial = saved.assumptions ?? DEFAULT_ASSUMPTIONS;
-  const [draft, setDraft] = useState(() => percentDraft(initial));
-  const mutation = useMutation({ mutationFn: ({ approved }: { approved: boolean }) => save(isDefault(values) ? null : values, approved) });
-  const number = (text: string) => (text.trim() === '' ? NaN : Number(text));
-  const rangeOf = (key: 'repairTime' | 'fieldTime'): ValueRangeDto => ({
-    low: number(draft[key].low),
-    expected: number(draft[key].expected),
-    high: number(draft[key].high),
-  });
-  const values: ValueAssumptionsDto = { repairTime: rangeOf('repairTime'), fieldTime: rangeOf('fieldTime') };
-  const isValid = isValidRange(values.repairTime) && isValidRange(values.fieldTime);
-  const isDirty = PERCENT_ROWS.some(({ key }) => COLUMNS.some((c) => values[key][c] !== initial[key][c]));
+  const initial = toPercentDraft(saved.assumptions);
+  const [draft, setDraft] = useState(initial);
+  const [showDetails, setShowDetails] = useState(DETAIL_FIELDS.some((f) => saved.assumptions?.[f.key]));
+  const filled = EFFECT_KEYS.filter((k) => !isEmpty(draft[k]));
+  // An emptied row falls back to the published figure, if there is one.
+  const values = ownOnly(Object.fromEntries(filled.map((k) => [k, toRange(draft[k])])));
+  const isValid = filled.every((k) => isValidRange(toRange(draft[k])));
+  const isDirty = EFFECT_KEYS.some((k) => COLUMNS.some((c) => draft[k][c].trim() !== initial[k][c]));
+  const mutation = useMutation({ mutationFn: ({ approved }: { approved: boolean }) => save(values, approved) });
+
+  const row = (key: ValueEffect, label: string, fallback: string) => (
+    <>
+      <Typography sx={{ fontWeight: 700, mb: 1 }}>
+        {label}
+        {saved.assumptions?.[key] && ' (own percentages)'}
+      </Typography>
+      {canEdit ? (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.25, maxWidth: 480, mx: 'auto' }}>
+          {COLUMNS.map((c) => (
+            <TextField
+              key={c}
+              label={c[0]!.toUpperCase() + c.slice(1)}
+              type="number"
+              value={draft[key][c]}
+              onChange={(e) => setDraft((d) => ({ ...d, [key]: { ...d[key], [c]: e.target.value } }))}
+              onWheel={(e) => (e.target as HTMLElement).blur()}
+              error={!isEmpty(draft[key]) && !isValidRange(toRange(draft[key]))}
+              slotProps={{
+                htmlInput: { min: 0, max: 100, step: 'any', 'aria-label': `${label}, ${c}` },
+                input: { endAdornment: <InputAdornment position="end">%</InputAdornment> },
+              }}
+            />
+          ))}
+        </Box>
+      ) : isEmpty(initial[key]) ? (
+        <Typography>{fallback}</Typography>
+      ) : (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.25, maxWidth: 480, mx: 'auto' }}>
+          {COLUMNS.map((c) => (
+            <Box key={c}>
+              <Typography variant="body2" color="text.secondary">
+                {c[0]!.toUpperCase() + c.slice(1)}
+              </Typography>
+              <Typography variant="h4" component="div">
+                {initial[key][c]}%
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </>
+  );
 
   return (
     <SectionCard centered title="How is this calculated?" collapseKey="value:How is this calculated?">
-      <Box sx={{ maxWidth: 820, mx: 'auto', textAlign: 'center' }}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5, mb: 3 }}>
+      <Box sx={{ maxWidth: 900, mx: 'auto', textAlign: 'center' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5, mb: 2 }}>
           {[
-            ['Lower field cost', 'tickets × hours × cost per hour × less field time'],
-            ['Working hours set free', 'tickets × hours × less field time'],
+            ['Each team', 'tickets that reach it × working minutes × cost per hour × less work'],
+            ['Field team', 'visits × hours × cost per hour × fewer and shorter visits'],
             ['Revenue protected', 'customers × yearly revenue × share of the year without service × shorter repair time'],
           ].map(([title, formula]) => (
             <Box key={title} sx={{ bgcolor: '#faf6f8', borderRadius: 1.5, p: 1.75 }}>
@@ -443,62 +690,61 @@ function Percentages({
             </Box>
           ))}
         </Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          Our own calculation, based on the value formulas in{' '}
+          <Link
+            href="https://eantc.de/wp-content/uploads/2024/11/TMForum__Autonomous_networks_level_4_industry_blueprint_11_24__S01PLni.pdf"
+            target="_blank"
+            rel="noreferrer"
+          >
+            TM Forum&apos;s Level 4 blueprint
+          </Link>{' '}
+          (page 22). It is not an official TM Forum calculator.
+        </Typography>
         <Typography component="h3" variant="subtitle1">
           Percentages used
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {saved.assumptions
-            ? 'Own percentages of this project, for the whole way from today to the target.'
-            : 'Published results for the step from level 3 to 4, reported by the operators themselves.'}
+          Published results are reported by the operators themselves, who rarely say where they started. We assume they describe the step
+          from level 3 to 4. Own percentages count for the whole way from today to the target.
         </Typography>
-        <Box sx={{ display: 'grid', gap: 2.5 }}>
-          {PERCENT_ROWS.map(({ key, label }) => (
-            <Box key={key}>
-              <Typography sx={{ fontWeight: 700, mb: 1 }}>{label}</Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.25, maxWidth: 480, mx: 'auto' }}>
-                {COLUMNS.map((c) => {
-                  const name = c[0]!.toUpperCase() + c.slice(1);
-                  return canEdit ? (
-                    <TextField
-                      key={c}
-                      label={name}
-                      type="number"
-                      value={draft[key][c]}
-                      onChange={(e) => setDraft((d) => ({ ...d, [key]: { ...d[key], [c]: e.target.value } }))}
-                      onWheel={(e) => (e.target as HTMLElement).blur()}
-                      error={!isValidRange(values[key])}
-                      slotProps={{
-                        htmlInput: { min: 0, max: 100, step: 'any', 'aria-label': `${label}, ${c}` },
-                        input: { endAdornment: <InputAdornment position="end">%</InputAdornment> },
-                      }}
-                    />
-                  ) : (
-                    <Box key={c}>
-                      <Typography variant="body2" color="text.secondary">
-                        {name}
-                      </Typography>
-                      <Typography variant="h4" component="div">
-                        {initial[key][c]}%
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-              {!saved.assumptions && (
-                <Typography variant="body2" sx={{ mt: 1 }}>
-                  {EVIDENCE[key].map((s, i) => (
-                    <span key={s.url}>
-                      {i > 0 && ' · '}
-                      <Link href={s.url} target="_blank" rel="noreferrer">
-                        {s.label}
-                      </Link>
-                    </span>
-                  ))}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 3 }}>
+          {EFFECTS.map((e) => (
+            <Box key={e.key}>
+              {row(e.key, e.label, 'Not counted')}
+              {e.note && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  {e.note}
                 </Typography>
               )}
+              <Typography variant="body2" sx={{ mt: 0.5 }}>
+                {e.sources.map((source, i) => (
+                  <span key={source.label}>
+                    {i > 0 && ' · '}
+                    <Link href={source.url} target="_blank" rel="noreferrer">
+                      {source.label}
+                    </Link>
+                  </span>
+                ))}
+              </Typography>
             </Box>
           ))}
         </Box>
+        <Button onClick={() => setShowDetails((o) => !o)} aria-expanded={showDetails} sx={{ minHeight: 44, mt: 2 }}>
+          {showDetails ? 'Hide teams and steps' : 'Percentages per team and step'}
+        </Button>
+        {showDetails && (
+          <>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Without own percentages, all of them use “Less work in the teams”. A step&apos;s percentages win over a team&apos;s.
+            </Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 4, rowGap: 3 }}>
+              {DETAIL_FIELDS.map((f) => (
+                <Box key={f.key}>{row(f.key, f.label, 'Same as “Less work in the teams”')}</Box>
+              ))}
+            </Box>
+          </>
+        )}
         {canEdit && !isValid && (
           <Typography color="error" variant="body2" sx={{ mt: 1.5 }}>
             Use 0 to 100, with low, expected and high in this order.
@@ -525,9 +771,7 @@ function Percentages({
                 {isDirty ? 'Save and approve' : 'Approve percentages'}
               </Button>
             )}
-            {!isDefault(values) && (
-              <Button onClick={() => setDraft(percentDraft(DEFAULT_ASSUMPTIONS))}>Use the published ones</Button>
-            )}
+            {values && <Button onClick={() => setDraft(toPercentDraft(null))}>Use the published ones</Button>}
           </Box>
         )}
         {mutation.isError && (

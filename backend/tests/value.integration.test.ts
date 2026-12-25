@@ -10,13 +10,18 @@ const PREFIX = '__integration-test-value';
 const V2 = 'RAN_FM_GB1059A';
 const CODE = 'RAN_FM_GB1523A_V3';
 const EMPTY = {
+  detailed: false,
+  faultTickets: null,
+  teams: [],
   ticketsPerYear: null,
   fieldHoursPerTicket: null,
+  fieldWaitingHours: null,
   costPerHour: null,
   repairHours: null,
   outageMinutes: null,
   customers: null,
   monthlyRevenue: null,
+  estimates: [],
 };
 const OWN = { repairTime: { low: 5, expected: 10, high: 15 }, fieldTime: { low: 1, expected: 2, high: 3 } };
 
@@ -59,6 +64,11 @@ describe('value case', () => {
     expect((await getValueCase(scope(), CODE, natCoId)).inputs.ticketsPerYear).toBe(0);
     expect((await getValueCase({ organizationId: orgId, projectId: null }, CODE)).inputs).toEqual(EMPTY);
     expect(await prisma.valueCase.count({ where: { organizationId: orgId } })).toBe(2);
+  });
+
+  it('fills in numbers that a case saved earlier does not have yet', async () => {
+    await prisma.valueCase.updateMany({ where: { organizationId: orgId, opCoId: natCoId }, data: { inputs: { ticketsPerYear: 5 } } });
+    expect((await getValueCase(scope(), CODE, natCoId)).inputs).toEqual({ ...EMPTY, ticketsPerYear: 5 });
   });
 
   it('shares the percentages with every NatCo, and a change withdraws the approval', async () => {

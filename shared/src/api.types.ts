@@ -833,15 +833,43 @@ export interface OrganizationGapDto {
   natCos: NatCoGapDto[];
 }
 
-// Value calculator (PRE_CONSULTANT_PLAN.md M3). The client's own numbers; null = not given yet.
+// Value calculator (PRE_CONSULTANT_PLAN.md M3). The steps of handling a fault without a site visit.
+export type ValueStep = 'detect' | 'assign' | 'analyse' | 'decide' | 'repair' | 'close';
+
+/** A team that works on tickets without visiting the site: NOC, domain team, specialists, vendor. */
+export interface ValueTeamDto {
+  id: string;
+  name: string;
+  /** Support level: 1 = NOC, 2 = domain team, 3 = specialists or vendor. */
+  level: 1 | 2 | 3;
+  /** Percent of all fault tickets that reach the team; teams together exceed 100. */
+  ticketShare: number | null;
+  /** Hands-on time per ticket that reaches the team, never waiting time. */
+  minutes: number | null;
+  /** The same time split by step; counts instead of `minutes` when `detailed` and any is given. */
+  stepMinutes: Record<ValueStep, number | null>;
+  /** Time a ticket waits in the team's queue. Costs no work, so it is never part of the saving. */
+  waitingHours: number | null;
+  costPerHour: number | null;
+}
+
+// The client's own numbers; null = not given yet.
 export interface ValueInputsDto {
+  detailed: boolean;
+  faultTickets: number | null;
+  /** Empty = not set up yet; the form then offers NOC, domain team and specialists. */
+  teams: ValueTeamDto[];
+  // Field team: tickets that need a site visit.
   ticketsPerYear: number | null;
   fieldHoursPerTicket: number | null;
+  fieldWaitingHours: number | null;
   costPerHour: number | null;
   repairHours: number | null;
   outageMinutes: number | null;
   customers: number | null;
   monthlyRevenue: number | null;
+  /** Keys of the numbers that are estimates, not from the client ("faultTickets", "<team id>.minutes"). */
+  estimates: string[];
 }
 
 /** Percent, low <= expected <= high. */
@@ -851,16 +879,26 @@ export interface ValueRangeDto {
   high: number;
 }
 
-export interface ValueAssumptionsDto {
-  repairTime: ValueRangeDto;
-  fieldTime: ValueRangeDto;
-}
+// A step or support level without its own percentages follows `officeTime`.
+export type ValueEffect =
+  | 'officeTime'
+  | 'forwarding'
+  | 'fieldTime'
+  | 'siteVisits'
+  | 'repairTime'
+  | 'level1'
+  | 'level2'
+  | 'level3'
+  | ValueStep;
+
+// Only the project's own percentages; a missing effect uses the published default, if there is one.
+export type ValueAssumptionsDto = Partial<Record<ValueEffect, ValueRangeDto>>;
 
 export interface ValueCaseDto {
   // Of the whole organization, or of the requested NatCo.
   inputs: ValueInputsDto;
   currency: string;
-  // Shared by the organization and its NatCos; null = the published defaults.
+  // Shared by the organization and its NatCos; null = only published defaults.
   assumptions: ValueAssumptionsDto | null;
   // Null = still a draft.
   approvedAt: string | null;

@@ -15,6 +15,9 @@ export interface PageTab {
   single?: boolean;
 }
 
+/** Height of the sticky bar in px, so InnerTabs can stick right below it. */
+const BAR_HEIGHT = 60;
+
 /** Splits a long page into sub-pages. The bar stays in view while scrolling. A sub-page is built
  * when first opened and then kept, so its filters and typed text survive switching. */
 export function PageTabs({ tabs, value, onChange }: { tabs: PageTab[]; value: string | null; onChange: (key: string) => void }) {
@@ -25,7 +28,7 @@ export function PageTabs({ tabs, value, onChange }: { tabs: PageTab[]; value: st
 
   return (
     <Box ref={rootRef}>
-      <Box sx={{ position: 'sticky', top: 0, zIndex: 5, bgcolor: '#f7f5f6', mb: 3, py: 1 }}>
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 5, bgcolor: '#f7f5f6', mb: 3, py: 1, height: BAR_HEIGHT }}>
         <Tabs
           value={active.key}
           onChange={(_e, next: string) => {
@@ -80,6 +83,60 @@ export function PageTabs({ tabs, value, onChange }: { tabs: PageTab[]; value: st
             <SingleSectionContext.Provider value={!!t.single}>{t.content}</SingleSectionContext.Provider>
           </div>
         ))}
+    </Box>
+  );
+}
+
+/** Sub-pages inside a sub-page: underlined, so they read as one level below PageTabs, and sticky
+ * below its bar. All stay mounted, because they share unsaved input. */
+export function InnerTabs({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: { key: string; label: string; content: ReactNode }[];
+  value: string | null;
+  onChange: (key: string) => void;
+  label: string;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const active = tabs.find((t) => t.key === value) ?? tabs[0]!;
+  return (
+    <Box ref={rootRef} sx={{ scrollMarginTop: BAR_HEIGHT }}>
+      <Tabs
+        value={active.key}
+        onChange={(_e, next: string) => {
+          onChange(next);
+          // Deep in a long sub-page: start the next one at its top.
+          if ((rootRef.current?.getBoundingClientRect().top ?? 0) < BAR_HEIGHT) rootRef.current?.scrollIntoView();
+        }}
+        variant="scrollable"
+        scrollButtons="auto"
+        allowScrollButtonsMobile
+        aria-label={label}
+        sx={{
+          position: 'sticky',
+          top: BAR_HEIGHT,
+          zIndex: 4,
+          bgcolor: '#f7f5f6',
+          borderBottom: '1px solid #ebe4e8',
+          mb: 2.5,
+          '& .MuiTab-root': { fontWeight: 700, fontSize: '1rem', textTransform: 'none', minWidth: 0, minHeight: 44, px: 2, color: 'text.primary' },
+          '& .MuiTab-root.Mui-selected': { color: 'primary.main' },
+          '& .MuiTab-root:first-of-type': { ml: 'auto' },
+          '& .MuiTab-root:last-of-type': { mr: 'auto' },
+        }}
+      >
+        {tabs.map((t) => (
+          <Tab key={t.key} value={t.key} label={t.label} id={`inner-tab-${t.key}`} />
+        ))}
+      </Tabs>
+      {tabs.map((t) => (
+        <div key={t.key} role="tabpanel" aria-labelledby={`inner-tab-${t.key}`} hidden={t.key !== active.key}>
+          <SingleSectionContext.Provider value={true}>{t.content}</SingleSectionContext.Provider>
+        </div>
+      ))}
     </Box>
   );
 }

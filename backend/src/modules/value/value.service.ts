@@ -15,13 +15,18 @@ import { InvalidTargetScopeError } from '../targets/targets.service';
 // Callers authorize the scope.
 
 const NO_INPUTS: ValueInputsDto = {
+  detailed: false,
+  faultTickets: null,
+  teams: [],
   ticketsPerYear: null,
   fieldHoursPerTicket: null,
+  fieldWaitingHours: null,
   costPerHour: null,
   repairHours: null,
   outageMinutes: null,
   customers: null,
   monthlyRevenue: null,
+  estimates: [],
 };
 
 async function familyOf(questionnaireCode: string): Promise<string> {
@@ -75,7 +80,7 @@ export async function updateValueInputs(scope: InsightsScope, input: UpdateValue
   await assertScope(scope, input.opCoId);
   await save(
     { organizationId: scope.organizationId, projectId: scope.projectId, opCoId: input.opCoId, family },
-    { inputs: { ...input.inputs }, currency: input.currency },
+    { inputs: input.inputs as unknown as Prisma.InputJsonObject, currency: input.currency },
   );
   return getValueCase(scope, input.questionnaireCode, input.opCoId);
 }
@@ -92,7 +97,7 @@ export async function updateValueAssumptions(
     { organizationId: scope.organizationId, projectId: scope.projectId, opCoId: null, family },
     {
       assumptions: input.assumptions
-        ? { repairTime: { ...input.assumptions.repairTime }, fieldTime: { ...input.assumptions.fieldTime } }
+        ? (input.assumptions as Prisma.InputJsonObject)
         : Prisma.DbNull,
       approvedAt: input.approved ? new Date() : null,
       approvedBy: input.approved ? approver : null,

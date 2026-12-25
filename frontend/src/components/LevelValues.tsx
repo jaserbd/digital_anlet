@@ -1,3 +1,4 @@
+import type { EffectivenessIndicatorDto } from '@anlet/shared';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { LEVEL_VALUES } from '../lib/value';
@@ -55,6 +56,41 @@ export function LevelValues({ today, target }: { today: number | null; target: n
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
         General descriptions for RAN Fault Management, still a draft.
+      </Typography>
+    </SectionCard>
+  );
+}
+
+/** TM Forum's own measured results per level, from the questionnaire's indicators. */
+export function LevelIndicators({ indicators, target }: { indicators: EffectivenessIndicatorDto[]; target: number | null }) {
+  const levels = [...new Set(indicators.flatMap((i) => i.options.map((o) => o.criteria)))].sort((a, b) => a - b);
+  if (levels.length === 0) return null;
+  return (
+    <SectionCard centered title="How TM Forum measures it" collapsible={false}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `repeat(${Math.min(3, indicators.length)}, minmax(0, 1fr))` }, gap: 1.75 }}>
+        {indicators.map((indicator) => (
+          <Box key={indicator.id} sx={{ border: '1px solid #ebe4e8', borderRadius: 1.5, p: 1.75, textAlign: 'center', display: 'grid', gridRow: 'span 2', gridTemplateRows: 'subgrid', rowGap: 1.25 }}>
+            <Typography component="h3" sx={{ fontWeight: 700, alignSelf: 'center' }}>
+              {indicator.name}
+            </Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${levels.length}, minmax(0, 1fr))`, gap: 1 }}>
+              {levels.map((level) => (
+                <Box
+                  key={level}
+                  sx={{ bgcolor: level === target ? 'primary.main' : '#faf6f8', color: level === target ? '#fff' : 'text.primary', borderRadius: 1.5, p: 1 }}
+                >
+                  <Typography variant="body2">Score {level}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+                    {indicator.options.find((o) => o.criteria === level)?.text.replaceAll('<=', '≤').replaceAll('>=', '≥') ?? '–'}
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        ))}
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, textAlign: 'center' }}>
+        From TM Forum&apos;s questionnaire, where these values are for pilot use.
       </Typography>
     </SectionCard>
   );
